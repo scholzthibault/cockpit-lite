@@ -38,7 +38,7 @@ jobs:
           workspaces: ". -> target"
 
       # Tauri 在 bundle 阶段需要联网下载 WiX / NSIS 工具链，
-      # GitHub 偶发 504 会导致整次构建失败；缓存后命中的运行不再下载。
+      # GitHub 偶发超时会导致整次构建失败；缓存后命中的运行不再下载。
       - name: 🗃️ Cache Tauri bundler tools
         uses: actions/cache@v4
         with:
@@ -58,7 +58,7 @@ jobs:
               Write-Host "build succeeded on attempt $i"
               exit 0
             }
-            Write-Warning "attempt $i failed (exit $LASTEXITCODE) - bundler tool download may have failed; retrying"
+            Write-Warning "attempt $i failed (exit $LASTEXITCODE) - retrying"
             Start-Sleep -Seconds 25
           }
           throw "tauri build failed after 3 attempts"
@@ -122,7 +122,7 @@ jobs:
           }
           Get-ChildItem 'release-assets' | Select-Object Name,Length | Format-Table -AutoSize
 
-      - name: 📤 Upload Windows artifacts
+      - name: 📤 Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -201,7 +201,7 @@ jobs:
           ls -lh release-assets
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: 📤 Upload macOS artifacts
+      - name: 📤 Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-macos
@@ -250,6 +250,7 @@ jobs:
             **精简说明**
             - 移除上游作者的公告/推广源，改为本仓库自有配置（`announcements.json`）。
             - Windows 进程探测超时由 5s 放宽到 25s，避免高负载机器上切号误判失败。
+            - 更新检查仍读上游版本信息，但下载/跳转一律指向本仓库 Lite 发布页。
 
             **未签名说明**
             - Windows 安装包无数字签名，SmartScreen 会提示「未知发布者」，选「更多信息 → 仍要运行」。

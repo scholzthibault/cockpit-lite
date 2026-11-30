@@ -1,4 +1,5 @@
-export const APIKEY_FUN_REGISTER_URL = 'https://apikey.fan/register?aff=cockpit';
+// LITE 构建：去掉上游作者的返利参数（aff=cockpit），只保留站点本身。
+export const APIKEY_FUN_REGISTER_URL = 'https://apikey.fan/register';
 export const APIKEY_FUN_DOCS_URL = 'https://apikey.fan/docs';
 export const APIKEY_FUN_GLOBAL_ENDPOINT = 'https://api.apikey.fan';
 export const APIKEY_FUN_DIRECT_ENDPOINT = 'https://slb.apikey.fan';

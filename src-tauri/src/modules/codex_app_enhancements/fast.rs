@@ -1,4 +1,4 @@
-//! Adapt incoming API-service quota data on Windows and macOS.
+//! Adapt incoming quota data for managed API routes on Windows and macOS.
 //! Other native enhancements use document preload or the guarded startup path.
 
 use futures_util::{SinkExt, StreamExt};
@@ -24,7 +24,7 @@ const PREDICTIONS_SCRIPT: &str = include_str!("predictions.js");
 const QUOTA_SCRIPT: &str = include_str!("quota.js");
 const QUOTA_STATE_SCRIPT: &str = include_str!("quota_state.js");
 const QUOTA_CURRENT_SCRIPT: &str = include_str!("quota_current.js");
-const QUOTA_START_SCRIPT: &str = ";if(window.__cockpitEnhancements?.apiService)window.__cockpitQuotaState.install().catch(()=>{const s=window.__cockpitEnhancements;if(s?.apiService&&s.nativeQuotaPatchState!=='active'){s.nativeQuotaPatchState='unsupported';s.nativeQuotaPatchReason='quota-data-unavailable';}});";
+const QUOTA_START_SCRIPT: &str = ";if(window.__cockpitQuotaState.enabled())window.__cockpitQuotaState.install().catch(()=>{const s=window.__cockpitEnhancements;if(window.__cockpitQuotaState.enabled()&&s.nativeQuotaPatchState!=='active'){s.nativeQuotaPatchState='unsupported';s.nativeQuotaPatchReason='quota-data-unavailable';}});";
 const STATE_SCRIPT: &str = r#";(() => {
   const previous = window.__cockpitEnhancements;
   const next = __COCKPIT_STATE_OPTIONS__;
@@ -47,11 +47,13 @@ const STATE_SCRIPT: &str = r#";(() => {
     && (previous.nativePatchMode !== 'prediction-only' || next.nativePredictions === true && next.nativeFast !== true
       && previous.nativeQuotaPatchState === 'unsupported')
     && previous.nativePatchRequestedFeatures === features
+    && Boolean(previous.managedApiQuota) === Boolean(next.managedApiQuota)
     && previous.nativePatchFeatures === installedFeatures;
   const sameOwnerAndConfig = previous?.owner === next.owner
     && previous.nativeFast === next.nativeFast
     && previous.nativePredictions === next.nativePredictions
     && previous.quotaCompat === next.quotaCompat
+    && Boolean(previous.managedApiQuota) === Boolean(next.managedApiQuota)
     && previous.apiKeyAuthVerified === next.apiKeyAuthVerified
     && previous.apiService === next.apiService;
   const preserveLoadingState = sameOwnerAndConfig
@@ -68,6 +70,9 @@ const STATE_SCRIPT: &str = r#";(() => {
     nativePredictionPatchState: next.nativePredictions ? (active || preserveLoadingState ? previous?.nativePredictionPatchState : 'pending') : 'disabled',
     nativePredictionPatchReason: next.nativePredictions && (active || preserveLoadingState) ? previous?.nativePredictionPatchReason : undefined,
   };
+  if ((previous?.apiService || previous?.managedApiQuota) && !next.apiService && !next.managedApiQuota) {
+    window.__cockpitQuotaState?.dispose?.();
+  }
 })();"#;
 const RUNTIME_PROBE_SCRIPT: &str = r#"(() => {
   const p = window.__cockpitNativeFast, s = window.__cockpitEnhancements;
@@ -90,6 +95,8 @@ const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(35);
 const RETRY_DELAYS: [u64; 5] = [1, 2, 5, 10, 15];
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 type ContextKey = (u64, i64);
+#[path = "service_tier_live.rs"]
+mod service_tier_live;
 #[path = "startup_draft.rs"]
 mod startup_draft;
 
@@ -112,6 +119,7 @@ pub(super) fn browser_preload_source(
     quota_compat: bool,
     api_key_auth_verified: bool,
     api_service: bool,
+    managed_api_quota: bool,
     owner: &str,
     speed_assets: Option<&Assets>,
 ) -> String {
@@ -124,6 +132,7 @@ pub(super) fn browser_preload_source(
                 quota_compat,
                 api_key_auth_verified,
                 api_service,
+                managed_api_quota,
                 owner,
                 speed_assets,
             )
@@ -132,10 +141,10 @@ pub(super) fn browser_preload_source(
     )
 }
 
-// A persisted API Service binding is enough to prepare its quota data view.
-// This small preload must not claim the native Fast/prediction installation.
-pub(super) fn quota_state_source(owner: &str) -> String {
-    format!(";window.__cockpitEnhancements ??= {{}};window.__cockpitEnhancements.apiService=true;window.__cockpitEnhancements.owner ??= {};\n{QUOTA_STATE_SCRIPT}\n{QUOTA_START_SCRIPT}", json!(owner))
+// This small preload leaves the native Fast/prediction installation to its own worker.
+pub(super) fn quota_state_source(owner: &str, api_service: bool) -> String {
+    let option = if api_service { "apiService" } else { "managedApiQuota" };
+    format!(";window.__cockpitEnhancements ??= {{}};window.__cockpitEnhancements.{option}=true;window.__cockpitEnhancements.owner ??= {};\n{QUOTA_STATE_SCRIPT}\n{QUOTA_START_SCRIPT}", json!(owner))
 }
 
 /// Shared by every target/worker of one explicit profile launch. Reconnection
@@ -187,6 +196,7 @@ struct Session {
     registrations: HashSet<String>,
     pending_additions: HashSet<u64>,
     pending_removals: HashMap<u64, String>,
+    service_tier_notice: Option<i64>,
 }
 
 impl Session {
@@ -284,6 +294,7 @@ impl Session {
             Some("Runtime.executionContextsCleared") => {
                 self.contexts.clear();
                 self.generation += 1;
+                self.service_tier_notice = None;
             }
             Some("Runtime.executionContextDestroyed") => {
                 if let Some(id) = event
@@ -315,6 +326,12 @@ impl Session {
                         self.main_frame = Some(id.to_string());
                     }
                 }
+            }
+            Some("Runtime.bindingCalled")
+                if event.pointer("/params/name").and_then(Value::as_str) == Some(service_tier_live::NOTICE)
+                    && event.pointer("/params/payload").and_then(Value::as_str) == Some("active") =>
+            {
+                self.service_tier_notice = event.pointer("/params/executionContextId").and_then(Value::as_i64);
             }
             _ => {}
         }
@@ -388,6 +405,9 @@ struct Registration {
     live_quota: bool,
     live_quota_armed: bool,
     is_rspack: bool,
+    live_speed: bool,
+    live_speed_attempt: Attempt,
+    live_speed_armed: bool,
     nonce: String,
     startup: Option<Arc<StartupReload>>,
     draft_file: PathBuf,
@@ -426,9 +446,10 @@ impl Registration {
     }
 
     async fn report(&mut self, phase: &str, reason: &str) {
-        let state = if self.active && self.capability_only {
+        let active = self.active || phase == "speed" && reason == "native-speed-menu-live";
+        let state = if active && self.capability_only {
             "active-capability"
-        } else if self.active {
+        } else if active {
             "active"
         } else if self.script_id.is_some() {
             "next-document"
@@ -456,7 +477,7 @@ impl Registration {
         if let Some(prediction_reason) = &self.prediction_unsupported_reason {
             message.push_str(&format!("; predictions=unsupported:{prediction_reason}"));
         }
-        if self.active {
+        if active {
             crate::modules::logger::log_info(&message);
         } else {
             crate::modules::logger::log_warn(&message);
@@ -501,7 +522,7 @@ async fn cleanup(
 ) {
     let _ = timeout(CLEANUP_TIMEOUT, async {
         if let Some(context) = session.context() {
-            let expression = format!("(()=>{{const s=window.__cockpitEnhancements;if(s?.owner==={}){{window.__cockpitQuotaState?.dispose?.();window.__cockpitNativeFast?.cancelHandoff?.({});s.nativeFast=false;s.nativePredictions=false;s.quotaCompat=false;s.apiService=false;window.__cockpitNativePredictions?.runtime?.dispose?.();window.__cockpitNativeFastDispose?.();}}return true;}})()", json!(owner), json!(nonce));
+            let expression = format!("(()=>{{const s=window.__cockpitEnhancements;if(s?.owner==={}){{s.apiService=false;s.managedApiQuota=false;window.__cockpitQuotaState?.dispose?.();window.__cockpitNativeFast?.cancelHandoff?.({});s.nativeFast=false;s.nativePredictions=false;s.quotaCompat=false;window.__cockpitNativePredictions?.runtime?.dispose?.();window.__cockpitNativeFastDispose?.();}}return true;}})()", json!(owner), json!(nonce));
             let _ = session.evaluate(expression, context, Duration::from_millis(500)).await;
         }
         if let Some(identifier) = script_id { session.registrations.insert(identifier); }
@@ -559,10 +580,11 @@ fn bootstrap(
     quota_compat: bool,
     api_key_auth_verified: bool,
     api_service: bool,
+    managed_api_quota: bool,
     owner: &str,
     speed_assets: Option<&Assets>,
 ) -> String {
-    let options = json!({"nativeFast":native_fast,"nativePredictions":native_predictions,"quotaCompat":quota_compat,"apiKeyAuthVerified":api_key_auth_verified,"apiService":api_service,"owner":owner,"rspackSpeedAssets":speed_assets});
+    let options = json!({"nativeFast":native_fast,"nativePredictions":native_predictions,"quotaCompat":quota_compat,"apiKeyAuthVerified":api_key_auth_verified,"apiService":api_service,"managedApiQuota":managed_api_quota,"owner":owner,"rspackSpeedAssets":speed_assets});
     let state = STATE_SCRIPT.replace("__COCKPIT_STATE_OPTIONS__", &options.to_string());
     format!("{state}\n{GUARD_SCRIPT}\n{SCRIPT}\n{PREDICTIONS_SCRIPT}\n{PREDICTIONS_RSPACK_SCRIPT}\n{SERVICE_RSPACK_SCRIPT}\n{QUOTA_SCRIPT}\n{QUOTA_CURRENT_SCRIPT}\n{QUOTA_STATE_SCRIPT}\n{QUOTA_START_SCRIPT}true;")
 }
@@ -1024,6 +1046,49 @@ async fn arm_live_quota_guard(
     Ok(())
 }
 
+async fn maintain_live_speed(registration: &mut Registration, context: ContextKey) {
+    if !registration.is_rspack || !registration.live_speed || registration.native_module_active {
+        return;
+    }
+    if registration.live_speed_armed {
+        if registration.session().service_tier_notice.take() == Some(context.1) {
+            registration.live_speed_armed = false;
+            service_tier_live::detach(registration.session()).await;
+            registration.report("speed", "native-speed-menu-live").await;
+        }
+        return;
+    }
+    if !registration.live_speed_attempt.due() {
+        return;
+    }
+    match service_tier_live::attach(registration.session(), context).await {
+        Ok(service_tier_live::Attach::Pending) => {
+            registration.live_speed_attempt.next = Some(Instant::now() + Duration::from_secs(1));
+        }
+        Ok(service_tier_live::Attach::Active) => {
+            registration.live_speed_attempt.done = true;
+            registration.report("speed", "native-speed-menu-live").await;
+        }
+        Ok(service_tier_live::Attach::Armed) => {
+            registration.live_speed_attempt.done = true;
+            registration.live_speed_armed = true;
+        }
+        Err(error) => {
+            let retryable = matches!(
+                error.as_str(),
+                "context-changed" | "speed-requirements-unavailable"
+            );
+            registration.live_speed_attempt.failed(retryable);
+            let reason = if error.starts_with("native enhancement ") {
+                command_reason(&error)
+            } else {
+                error
+            };
+            registration.report("speed", &reason).await;
+        }
+    }
+}
+
 async fn maintain(registration: &mut Registration) -> Result<(), String> {
     let Some(context) = registration.session().context() else {
         return Ok(());
@@ -1044,6 +1109,12 @@ async fn maintain(registration: &mut Registration) -> Result<(), String> {
         registration.capability_only = false;
         registration.live_quota_armed = false;
         registration.live_quota_attempt = Attempt::default();
+        if registration.live_speed_armed {
+            service_tier_live::detach(registration.session()).await;
+        }
+        registration.live_speed_armed = false;
+        registration.live_speed_attempt = Attempt::default();
+        registration.session().service_tier_notice = None;
         registration.next_state_read = None;
         registration.last_diagnostic = None;
         registration.activation_until = registration
@@ -1083,6 +1154,11 @@ async fn maintain(registration: &mut Registration) -> Result<(), String> {
             return Ok(());
         }
         registration.is_rspack = probe.get("rspack").and_then(Value::as_bool) == Some(true);
+        if registration.is_rspack && registration.live_speed {
+            // Rspack speed support is attached to the running picker. A
+            // compatibility or transport failure cannot reload the client.
+            registration.startup = None;
+        }
         let installed = probe
             .get("installed")
             .and_then(Value::as_bool)
@@ -1137,6 +1213,7 @@ async fn maintain(registration: &mut Registration) -> Result<(), String> {
                 }
             }
         }
+        maintain_live_speed(registration, context).await;
         return Ok(());
     }
     if registration.script_id.is_none()
@@ -1181,6 +1258,7 @@ async fn maintain(registration: &mut Registration) -> Result<(), String> {
     {
         try_startup_reload(registration, context).await;
     }
+    maintain_live_speed(registration, context).await;
     Ok(())
 }
 
@@ -1214,6 +1292,7 @@ pub(super) async fn run(
     quota_compat: bool,
     api_key_auth_verified: bool,
     api_service: bool,
+    managed_api_quota: bool,
     preload_first: bool,
     startup: Option<Arc<StartupReload>>,
     stop: watch::Receiver<bool>,
@@ -1225,7 +1304,7 @@ pub(super) async fn run(
     // The profile reader has already verified the API route for predictions.
     let verified_api_route =
         (native_fast && api_key_auth_verified) || native_predictions || quota_compat;
-    let startup = if api_service && (!verified_api_route || !native_fast && !native_predictions) {
+    let startup = if managed_api_quota || api_service && (!verified_api_route || !native_fast && !native_predictions) {
         None
     } else {
         startup
@@ -1233,7 +1312,7 @@ pub(super) async fn run(
     // Fresh launches install the complete validated module graph. Reattaching
     // to an existing page never creates permission to reload user work.
     let live_quota = cfg!(any(target_os = "windows", target_os = "macos"))
-        && api_service
+        && (api_service || managed_api_quota)
         && startup.is_none();
     let preload_first =
         preload_first || (cfg!(target_os = "windows") && verified_api_route && startup.is_some());
@@ -1245,6 +1324,7 @@ pub(super) async fn run(
         quota_compat,
         api_key_auth_verified,
         api_service,
+        managed_api_quota,
         preload_first,
         startup,
         stop,
@@ -1262,13 +1342,15 @@ async fn run_with_live_quota(
     quota_compat: bool,
     api_key_auth_verified: bool,
     api_service: bool,
+    managed_api_quota: bool,
     preload_first: bool,
     startup: Option<Arc<StartupReload>>,
     mut stop: watch::Receiver<bool>,
     live_quota: bool,
     speed_assets: Option<&Assets>,
 ) -> Result<(), String> {
-    if !native_fast && !native_predictions && !quota_compat && !api_service || *stop.borrow() {
+    if !(native_fast || native_predictions || quota_compat || api_service || managed_api_quota)
+        || *stop.borrow() {
         return Ok(());
     }
     if !local_websocket(&websocket_url) {
@@ -1300,13 +1382,14 @@ async fn run_with_live_quota(
         quota_compat,
         api_key_auth_verified,
         api_service,
+        managed_api_quota,
         &owner,
         speed_assets,
     );
     let startup_runtime = guard_document_install(&format!("{runtime}\n{PRELOAD_SCRIPT}"), "");
     let browser_snapshot = json!({"owner":format!("preload-{browser_port}"),
         "nativeFast":native_fast,"nativePredictions":native_predictions,"quotaCompat":quota_compat,
-        "apiKeyAuthVerified":api_key_auth_verified,"apiService":api_service});
+        "apiKeyAuthVerified":api_key_auth_verified,"apiService":api_service,"managedApiQuota":managed_api_quota});
     let runtime_probe = RUNTIME_PROBE_SCRIPT
         .replace(
             "__COCKPIT_BROWSER_SNAPSHOT__",
@@ -1324,6 +1407,7 @@ async fn run_with_live_quota(
             registrations: HashSet::new(),
             pending_additions: HashSet::new(),
             pending_removals: HashMap::new(),
+            service_tier_notice: None,
         }),
         script_id: None,
         owner,
@@ -1334,6 +1418,9 @@ async fn run_with_live_quota(
         live_quota,
         live_quota_armed: false,
         is_rspack: false,
+        live_speed: native_fast && api_key_auth_verified,
+        live_speed_attempt: Attempt::default(),
+        live_speed_armed: false,
         nonce: uuid::Uuid::new_v4().to_string(),
         startup,
         draft_file: profile_dir.join(".codex-global-state.json"),
