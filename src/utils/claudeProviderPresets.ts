@@ -497,6 +497,17 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     }),
   }),
   createClaudeApiProviderPreset({
+    id: 'teamorouter',
+    name: 'TeamoRouter',
+    baseUrl: 'https://api.teamorouter.com',
+    website: 'https://teamorouter.com',
+    apiKeyUrl: 'https://teamorouter.com/dashboard?tab=api-keys',
+    extraEnv: modelEnv('claude-sonnet-5-5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
     id: 'pipellm',
     name: 'PIPELLM',
     baseUrl: 'https://cc-api.pipellm.ai',
@@ -558,6 +569,77 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     templateValues: {
       AWS_REGION: { label: 'AWS Region', placeholder: 'us-west-2', editorValue: 'us-west-2' },
     },
+  }),
+  createClaudeApiProviderPreset({
+    id: 'aigrow',
+    name: 'AIGROW',
+    baseUrl: 'https://aigrow.gg',
+    website: 'https://aigrow.gg/ai-api',
+    apiKeyUrl: 'https://aigrow.gg/dashboard/api',
+    extraEnv: modelEnv('claude-haiku-5.5', {
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-5.5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5.5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'lazu',
+    name: 'Lazu',
+    baseUrl: 'https://api.lazu.ai',
+    website: 'https://lazu.ai',
+    apiKeyUrl: 'https://lazu.ai/console/token',
+    extraEnv: modelEnv('claude-sonnet-5-5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'worldrouter',
+    name: 'WorldRouter',
+    baseUrl: 'https://inference-api.worldrouter.ai',
+    website: 'https://www.worldrouter.ai',
+    apiKeyUrl: 'https://www.worldrouter.ai/dashboard/api-keys',
+    extraEnv: modelEnv('claude-sonnet-5-5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'onomeo',
+    name: 'onomeo',
+    baseUrl: 'https://onomeo.com',
+    website: 'https://onomeo.com',
+    apiKeyUrl: 'https://onomeo.com/dashboard',
+    extraEnv: modelEnv('claude-sonnet-5.5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5.5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5.5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'llmtr',
+    name: 'LLMTR',
+    baseUrl: 'https://llmtr.com',
+    website: 'https://llmtr.com',
+    apiKeyUrl: 'https://llmtr.com/dashboard/keys',
+    extraEnv: modelEnv('anthropic/claude-sonnet-5.5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'anthropic/claude-haiku-5.5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'anthropic/claude-opus-5.5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'morse',
+    name: 'Morse',
+    baseUrl: 'https://inference.trymorse.ai',
+    website: 'https://trymorse.ai/inference',
+    apiKeyUrl: 'https://console.trymorse.ai',
+    modelCatalog: [
+      'deepseek/deepseek-v4.1-flash',
+      'z-ai/glm-5.3-uncensored',
+      'deepseek/deepseek-v4-pro-0813',
+      'z-ai/glm-5.3',
+    ],
+    extraEnv: modelEnv('deepseek/deepseek-v4.1-flash', {
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'deepseek/deepseek-v4-pro-0813',
+    }),
   }),
 ];
 
