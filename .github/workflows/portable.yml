@@ -231,6 +231,20 @@ jobs:
       - name: 📋 List release assets
         run: ls -lh dist
 
+      - name: 🧹 Delete older releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CURRENT="v${{ steps.ver.outputs.version }}-lite"
+          echo "keeping: $CURRENT"
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [ "$tag" != "$CURRENT" ]; then
+              echo "deleting old release: $tag"
+              gh release delete "$tag" --yes --delete-tag
+            fi
+          done
+
       - name: 🏷️ Create / update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -260,16 +274,3 @@ jobs:
             > 修改自 [jlcodes99/cockpit-tools](https://github.com/jlcodes99/cockpit-tools)，仅供个人使用。
           files: dist/*
           fail_on_unmatched_files: true
-      - name: 🧹 Delete older releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          CURRENT="v${{ steps.ver.outputs.version }}-lite"
-          echo "keeping: $CURRENT"
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
-            if [ "$tag" != "$CURRENT" ]; then
-              echo "deleting old release: $tag"
-              gh release delete "$tag" --yes --delete-tag
-            fi
-          done
