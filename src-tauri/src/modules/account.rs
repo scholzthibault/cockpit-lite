@@ -23,6 +23,8 @@ use account_auto_switch_groups::AutoSwitchGroups;
 #[path = "antigravity_auto_switch_notify.rs"]
 mod antigravity_auto_switch_notify;
 
+#[path = "antigravity_isolated_cli.rs"]
+pub(crate) mod isolated_cli;
 #[path = "antigravity_account_recycle_bin.rs"]
 pub(crate) mod recycle_bin;
 
@@ -57,6 +59,9 @@ static QUOTA_ALERT_LAST_SENT: std::sync::LazyLock<Mutex<HashMap<String, i64>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 static LIST_ACCOUNTS_CACHE: std::sync::LazyLock<Mutex<Option<ListAccountsCacheEntry>>> =
     std::sync::LazyLock::new(|| Mutex::new(None));
+#[cfg(test)]
+pub(crate) static TEST_DATA_DIR_LOCK: Mutex<()> = Mutex::new(());
+
 static LIST_ACCOUNTS_LOAD_LOCK: std::sync::LazyLock<Mutex<()>> =
     std::sync::LazyLock::new(|| Mutex::new(()));
 static LIST_ACCOUNTS_CACHE_VERSION: AtomicU64 = AtomicU64::new(0);
@@ -1876,15 +1881,17 @@ fn can_be_auto_switch_candidate(
         return false;
     };
 
-    if quota.is_forbidden
-        || quota.quota_data_stale
-        || (quota.models.is_empty() && !(credits_enabled && monitored_groups.allows_credits_only()))
-    {
+    if quota.is_forbidden || quota.quota_data_stale {
         return false;
     }
 
+    // A fresh summary can report the monitored windows without legacy model rows.
     let group_quotas = monitored_groups.collect_quotas(account);
-    if group_quotas.len() < monitored_groups.len() {
+    if group_quotas.len() < monitored_groups.len()
+        || (group_quotas.is_empty()
+            && quota.models.is_empty()
+            && !(credits_enabled && monitored_groups.allows_credits_only()))
+    {
         return false;
     }
     if !group_quotas
@@ -2227,7 +2234,7 @@ async fn run_auto_switch_if_needed_inner<F, Fut>(
 ) -> Result<Option<Account>, String>
 where
     F: FnOnce(String, modules::antigravity_switch_history::AntigravityAutoSwitchReason) -> Fut,
-    Fut: std::future::Future<Output = Result<Account, String>>,
+    Fut: std::future::Future<Output = Result<(Account, Option<String>), String>>,
 {
     let cfg = crate::modules::config::get_user_config();
     if !cfg.auto_switch_enabled {
@@ -2330,13 +2337,19 @@ where
         return Ok(None);
     }
 
-    let reason_snapshot = build_auto_switch_reason(&trigger_context, candidates.len());
+    let mut reason_snapshot = build_auto_switch_reason(&trigger_context, candidates.len());
 
     candidates.sort_by(|a, b| compare_auto_switch_candidates(a, b, &monitored_groups));
+    if cfg.auto_switch_weekly_reset_first {
+        let now = chrono::Utc::now().timestamp();
+        // Stable sort preserves quota, credits and last-used ordering for ties.
+        candidates.sort_by_cached_key(|account| monitored_groups.weekly_reset(account, now).unwrap_or(i64::MAX));
+        reason_snapshot.selected_policy = "weekly_reset_soon_first".into();
+    }
 
     let target = &candidates[0];
     modules::logger::log_info(&format!(
-        "[AutoSwitch] 触发自动切号: current_id={}, target_id={}, threshold={}%, windows={:?}, credits_enabled={}, credits_threshold={}, current_credits={:?}, scope={}, rule={}",
+        "[AutoSwitch] 触发自动切号: current_id={}, target_id={}, threshold={}%, windows={:?}, credits_enabled={}, credits_threshold={}, current_credits={:?}, scope={}, rule={}, hit_groups={:?}",
         current_id,
         target.id,
         threshold,
@@ -2345,10 +2358,11 @@ where
         credits_threshold,
         trigger_context.current_credits_remaining,
         scope_mode,
-        trigger_context.rule
+        trigger_context.rule,
+        trigger_context.hit_groups
     ));
 
-    let switched = switch(target.id.clone(), reason_snapshot).await?;
+    let (switched, restart_notice) = switch(target.id.clone(), reason_snapshot).await?;
     let switched = account_with_effective_quota_now(&switched);
     if notify_main_switch {
         modules::websocket::broadcast_data_changed("auto_switch");
@@ -2358,6 +2372,7 @@ where
             &switched,
             &monitored_groups,
             &trigger_context,
+            restart_notice.as_deref(),
         );
     }
     Ok(Some(switched))
@@ -2393,7 +2408,7 @@ pub(crate) async fn run_auto_switch_if_needed<F, Fut>(
 ) -> Result<Option<Account>, String>
 where
     F: FnOnce(String, modules::antigravity_switch_history::AntigravityAutoSwitchReason) -> Fut,
-    Fut: std::future::Future<Output = Result<Account, String>>,
+    Fut: std::future::Future<Output = Result<(Account, Option<String>), String>>,
 {
     let Some(_guard) = AutoSwitchGuard::acquire(&AUTO_SWITCH_IN_PROGRESS) else {
         modules::logger::log_info("[AutoSwitch] 自动切号进行中，跳过本次检查");
@@ -2414,8 +2429,13 @@ where
     F: FnOnce(String, modules::antigravity_switch_history::AntigravityAutoSwitchReason) -> Fut,
     Fut: std::future::Future<Output = Result<Account, String>>,
 {
-    run_auto_switch_if_needed_inner(Some(current_account_id), excluded_account_ids, false, switch)
-        .await
+    run_auto_switch_if_needed_inner(
+        Some(current_account_id),
+        excluded_account_ids,
+        false,
+        |id, reason| async move { switch(id, reason).await.map(|account| (account, None)) },
+    )
+    .await
 }
 
 /// 批量刷新所有账号配额
@@ -3068,12 +3088,7 @@ pub(crate) async fn perform_ide_switch(
     })
     .await
     .map_err(|error| error.to_string())??;
-    let account = tokio::time::timeout(
-        std::time::Duration::from_secs(60),
-        prepare_account_for_injection(account_id),
-    )
-    .await
-    .map_err(|_| "ANTIGRAVITY_SWITCH_PREPARATION_TIMEOUT".to_string())??;
+    let account = prepare_antigravity_switch(account_id, true).await?;
 
     tokio::task::spawn_blocking(move || {
         let _initialization = initialization;
@@ -3182,6 +3197,40 @@ pub(crate) fn commit_switched_account(account_id: &str) -> Result<Account, Strin
 
 /// 准备账号注入：确保 Token 新鲜并补齐必要元数据后落盘
 pub async fn prepare_account_for_injection(account_id: &str) -> Result<Account, String> {
+    prepare_with_project_policy(account_id, None).await
+}
+
+pub(crate) async fn prepare_antigravity_switch(
+    account_id: &str,
+    writes_state_db: bool,
+) -> Result<Account, String> {
+    tokio::time::timeout(Duration::from_secs(60), prepare_with_project_policy(account_id, Some(writes_state_db)))
+        .await.map_err(|_| "ANTIGRAVITY_SWITCH_PREPARATION_TIMEOUT".to_string())?
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ProjectProbe { Skip, Optional, Required }
+
+fn project_probe(account: &Account, writes_state_db: Option<bool>) -> ProjectProbe {
+    let needs_probe = account.token.is_gcp_tos.is_none()
+        || (account.token.is_gcp_tos == Some(true) && account.token.project_id.is_none());
+    if !needs_probe || writes_state_db == Some(false) {
+        return ProjectProbe::Skip;
+    }
+    if writes_state_db.is_none() {
+        return ProjectProbe::Required;
+    }
+    // IDE writes use the real token fields or their quota counterparts.
+    let tos = modules::db::resolve_account_is_gcp_tos(account);
+    let project = modules::db::resolve_account_project_id(account);
+    match (tos, project) {
+        (Some(true), None) | (None, Some(_)) => ProjectProbe::Required,
+        (None, None) => ProjectProbe::Optional,
+        _ => ProjectProbe::Skip,
+    }
+}
+
+async fn prepare_with_project_policy(account_id: &str, writes_state_db: Option<bool>) -> Result<Account, String> {
     let account_id = account_id.to_owned();
     let mut account = {
         let account_id = account_id.clone();
@@ -3207,24 +3256,15 @@ pub async fn prepare_account_for_injection(account_id: &str) -> Result<Account, 
     }
     let mut token_changed = refreshed;
 
-    // 全链路确保 is_gcp_tos 与 project_id 已被探测和沉淀
-    let needs_probe = account.token.is_gcp_tos.is_none()
-        || (account.token.is_gcp_tos == Some(true) && account.token.project_id.is_none());
-    if needs_probe {
-        modules::logger::log_info(&format!(
-            "[Account] 准备注入时发现缺少 GCP ToS 或 ProjectId 元数据，执行自动探测: {}",
-            account.email
-        ));
+    let probe = project_probe(&account, writes_state_db);
+    if probe == ProjectProbe::Required {
         let meta = modules::quota::fetch_project_metadata_for_token_with_client(
-            &account.token,
-            &account.email,
-            &client,
-        )
-        .await;
+            &account.token, &account.email, &client,
+        ).await;
         token_changed |= apply_project_metadata(&mut account.token, &meta);
     }
 
-    tokio::task::spawn_blocking(move || {
+    let latest = tokio::task::spawn_blocking(move || {
         let _lock = lock_account_index()?;
         let mut latest = load_account(&account_id)?;
         if latest.storage_generation != account.storage_generation {
@@ -3248,10 +3288,54 @@ pub async fn prepare_account_for_injection(account_id: &str) -> Result<Account, 
             }
             save_account(&latest)?;
         }
-        Ok(latest)
+        Ok::<_, String>(latest)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())??;
+    if probe == ProjectProbe::Optional && project_probe(&latest, writes_state_db) == ProjectProbe::Optional {
+        return prepare_optional_project(latest, client).await;
+    }
+    Ok(latest)
+}
+
+// Only the app-owned account is updated after the deadline, never a live IDE database.
+async fn prepare_optional_project(account: Account, client: reqwest::Client) -> Result<Account, String> {
+    static PENDING: std::sync::LazyLock<Mutex<HashSet<String>>> =
+        std::sync::LazyLock::new(|| Mutex::new(HashSet::new()));
+    if !PENDING.lock().unwrap_or_else(|error| error.into_inner()).insert(account.id.clone()) {
+        return Ok(account);
+    }
+    let queried = account.clone();
+    let probe = tokio::spawn(async move {
+        let id = queried.id.clone();
+        let result = tokio::time::timeout(Duration::from_secs(60),
+            modules::quota::fetch_project_metadata_for_token_with_client(
+                &queried.token, &queried.email, &client,
+            )
+        ).await;
+        let response = match result {
+            Ok(meta) => tokio::task::spawn_blocking(move || {
+                let mut token = queried.token.clone();
+                apply_project_metadata(&mut token, &meta);
+                save_refreshed_account_token(&queried, token)
+            }).await.map_err(|error| error.to_string()).and_then(|result| result),
+            Err(_) => Err("ANTIGRAVITY_PROJECT_LOOKUP_TIMEOUT".into()),
+        };
+        PENDING.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
+        if let Err(error) = &response {
+            modules::logger::log_warn(&format!("[Antigravity] 项目信息更新未完成: {error}"));
+        }
+        response
+    });
+    match tokio::time::timeout(Duration::from_millis(1500), probe).await {
+        Ok(Ok(Ok(updated))) => Ok(updated),
+        Ok(Ok(Err(error))) if error == QUOTA_REFRESH_ACCOUNT_REIMPORTED => Err(error),
+        Ok(Err(error)) => {
+            modules::logger::log_warn(&format!("[Antigravity] 项目探测任务失败: {error}"));
+            Ok(account)
+        }
+        _ => Ok(account),
+    }
 }
 
 fn apply_project_metadata(
@@ -3465,4 +3549,18 @@ mod quota_alert_label_tests {
         // Only the unknown case may fall back to the default platform.
         assert_eq!(quota_alert_platform_label("qoder-typo"), "Antigravity IDE");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn antigravity_injection_distinguishes_credentials_from_enterprise_profile() {
+    let token = TokenData::new("token".into(), "refresh".into(), 3600, None, None, None);
+    let mut account = Account::new("fixture".into(), "test@example.test".into(), token);
+    assert_eq!(project_probe(&account, Some(false)), ProjectProbe::Skip);
+    assert_eq!(project_probe(&account, Some(true)), ProjectProbe::Optional);
+    assert_eq!(project_probe(&account, None), ProjectProbe::Required);
+    account.token.is_gcp_tos = Some(true);
+    assert_eq!(project_probe(&account, Some(true)), ProjectProbe::Required);
+    account.token.project_id = Some("company-project".into());
+    assert_eq!(project_probe(&account, Some(true)), ProjectProbe::Skip);
 }

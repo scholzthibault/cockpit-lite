@@ -23,6 +23,7 @@ export type Page =
   | 'qoder-cn'
   | 'zcode'
   | 't3code'
+  | 'orca'
   | 'trae'
   | 'trae-solo'
   | 'trae-cn'
@@ -36,6 +37,8 @@ export type Page =
   | 'wakeup'
   | 'verification'
   | 'proxy-management'
+  | 'mcp-manager'
+  | 'skills-manager'
   | '2fa'
   | 'settings';
 
@@ -63,6 +66,7 @@ export const MAIN_WINDOW_NAVIGABLE_PAGES: readonly Page[] = [
   'qoder-cn',
   'zcode',
   't3code',
+  'orca',
   'trae',
   'trae-solo',
   'trae-cn',
@@ -71,6 +75,8 @@ export const MAIN_WINDOW_NAVIGABLE_PAGES: readonly Page[] = [
   'workbuddy_ai',
   'minimaxcode',
   'proxy-management',
+  'mcp-manager',
+  'skills-manager',
   'settings',
 ] as const;
 

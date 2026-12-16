@@ -235,6 +235,8 @@ pub struct GeneralConfig {
     pub zcode_app_path: String,
     /// T3 Code 启动路径（为空则使用默认路径）
     pub t3code_app_path: String,
+    /// Orca 启动路径（为空则使用默认路径）
+    pub orca_app_path: String,
     /// Trae 启动路径（为空则使用默认路径）
     pub trae_app_path: String,
     /// Trae Windows 应用扫描范围（每行一个目录）
@@ -296,6 +298,8 @@ pub struct GeneralConfig {
     pub antigravity_dual_switch_no_restart_enabled: bool,
     /// 是否启用自动切号
     pub auto_switch_enabled: bool,
+    #[serde(default)]
+    pub auto_switch_weekly_reset_first: bool,
     /// 自动切号阈值（百分比）
     pub auto_switch_threshold: i32,
     pub auto_switch_claude_enabled: bool,
@@ -322,6 +326,7 @@ pub struct GeneralConfig {
     pub auto_switch_selected_account_ids: Vec<String>,
     /// 是否启用 Codex 自动切号
     pub codex_auto_switch_enabled: bool,
+    pub codex_auto_switch_while_running: bool,
     /// Codex 短周期自动切号阈值；缺少时长时用于 primary_window（百分比）
     pub codex_auto_switch_primary_threshold: i32,
     /// Codex 周额度自动切号阈值；缺少时长时用于 secondary_window（百分比）
@@ -1382,6 +1387,7 @@ fn is_general_config_patch_field(key: &str) -> bool {
             | "qoder_cn_app_path"
             | "zcode_app_path"
             | "t3code_app_path"
+            | "orca_app_path"
             | "trae_app_path"
             | "trae_solo_app_path"
             | "trae_cn_app_path"
@@ -1421,6 +1427,7 @@ fn is_general_config_patch_field(key: &str) -> bool {
             | "top_right_ad_visible"
             | "antigravity_dual_switch_no_restart_enabled"
             | "auto_switch_enabled"
+            | "auto_switch_weekly_reset_first"
             | "auto_switch_threshold"
             | "auto_switch_claude_enabled"
             | "auto_switch_claude_threshold"
@@ -1436,6 +1443,7 @@ fn is_general_config_patch_field(key: &str) -> bool {
             | "auto_switch_account_scope_mode"
             | "auto_switch_selected_account_ids"
             | "codex_auto_switch_enabled"
+            | "codex_auto_switch_while_running"
             | "codex_auto_switch_primary_threshold"
             | "codex_auto_switch_secondary_threshold"
             | "codex_auto_switch_account_scope_mode"
@@ -1607,6 +1615,7 @@ fn apply_general_config_updates(
     normalize_app_path_field!("qoder_cn_app_path", qoder_cn_app_path);
     normalize_app_path_field!("zcode_app_path", zcode_app_path);
     normalize_app_path_field!("t3code_app_path", t3code_app_path);
+    normalize_app_path_field!("orca_app_path", orca_app_path);
     normalize_app_path_field!("trae_app_path", trae_app_path);
     normalize_app_path_field!("trae_solo_app_path", trae_solo_app_path);
     normalize_app_path_field!("trae_cn_app_path", trae_cn_app_path);
@@ -1688,6 +1697,32 @@ fn apply_general_config_updates(
 
     *current = next;
     Ok(())
+}
+
+#[test]
+fn codex_auto_switch_while_running_is_opt_in_and_patchable() {
+    let key = "codex_auto_switch_while_running";
+    let mut saved = serde_json::to_value(UserConfig::default()).unwrap();
+    assert_eq!(
+        saved.as_object_mut().unwrap().remove(key),
+        Some(false.into())
+    );
+    saved["codex_auto_switch_enabled"] = true.into();
+    let mut config: UserConfig = serde_json::from_value(saved).unwrap();
+    assert!(!config.codex_auto_switch_while_running);
+    for enabled in [true, false] {
+        let updates = JsonMap::from_iter([(key.to_owned(), enabled.into())]);
+        apply_general_config_updates(&mut config, &updates).unwrap();
+        assert_eq!(config.codex_auto_switch_while_running, enabled);
+        assert!(config.codex_auto_switch_enabled);
+        config.codex_launch_on_switch = false;
+        assert!(!config.allows_codex_active_switch());
+        config.codex_launch_on_switch = true;
+        assert_eq!(config.allows_codex_active_switch(), enabled);
+        config.codex_auto_switch_enabled = false;
+        assert!(!config.allows_codex_active_switch());
+        config.codex_auto_switch_enabled = true;
+    }
 }
 
 #[cfg(test)]
