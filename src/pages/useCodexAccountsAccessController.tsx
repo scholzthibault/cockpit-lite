@@ -7,6 +7,7 @@ import { canChooseCodexServiceAuthorization } from "../utils/codexAccountService
 import { resolveCodexAccountDisplayName } from "../utils/codexAccountDisplayName";
 import { isCodexRemoteGateway } from '../utils/codexRemotePresentation';
 import { listenSafely as listen } from "../utils/tauriEventListener";
+import { subscribeVisibleInterval } from "../utils/mainWindowContentVisibility";
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactElement } from "react";
 import { RefreshCw, CircleAlert, Eye, EyeOff, Link2 } from "lucide-react";
 import * as codexService from "../services/codexService";
@@ -44,7 +45,7 @@ import { findCodexWebSessionImports, splitCodexImportPayloads } from "../utils/c
 import { emitAccountsChanged } from "../utils/accountSyncEvents";
 import { resolveCodexProviderCapabilityProfile } from "../utils/codexProviderGateway";
 import { CODEX_API_PROVIDER_CUSTOM_ID, findCodexApiProviderPresetById, resolveCodexApiProviderPresetId, resolveOllamaLocalPlaceholderKey } from "../utils/codexProviderPresets";
-import { APIKEY_FUN_PROVIDER_BASE_URL } from "../utils/apikeyFunLinks";
+import { APIKEY_FUN_PROVIDER_BASE_URL, relayRoute } from "../utils/apikeyFunLinks";
 import { APIKEY_FUN_PREFILL_EVENT, consumeApiKeyFunPrefill, type ApiKeyFunPrefillPayload } from "../utils/apiKeyFunPrefill";
 import { OPENAI_USAGE_CONFIG_CHANGED_EVENT, findCodexModelProviderForAccount, queryCodexModelProviderUsage, saveCodexModelProviderDetectedIntegrationType, type CodexModelProvider, syncImportedCodexModelProviders, upsertCodexModelProviderFromCredential } from "../services/codexModelProviderService";
 import { customProviderUsageBinding, customProviderUsageForRequest } from "../utils/codexCustomProviderUsage";
@@ -2283,8 +2284,7 @@ export function useCodexAccountsAccessController(context: CodexAccountsAccessCon
             normalizedTemplateBaseUrl === normalizedRequestBaseUrl ||
             searchable.includes("apikey.fan") ||
             searchable.includes("apikey.fun") ||
-            searchable.includes("api.apikey.fan") ||
-            searchable.includes("api.apikey.fun")
+            Boolean(relayRoute(template.baseUrl))
           );
         }) ?? null;
 
@@ -2293,7 +2293,7 @@ export function useCodexAccountsAccessController(context: CodexAccountsAccessCon
       apiKeyFunPrefillModelCatalogRef.current = request.modelCatalog ?? null;
       setApiKeyInput(apiKey);
       setApiKeyInputVisible(false);
-      setApiBaseUrlInput(sponsorTemplate?.baseUrl ?? requestBaseUrl);
+      setApiBaseUrlInput(requestBaseUrl);
       setManagedProviderId("");
       setManagedProviderApiKeyId("");
       setApiProviderPresetId(sponsorTemplate?.id ?? CODEX_API_PROVIDER_CUSTOM_ID);
@@ -3127,24 +3127,22 @@ export function useCodexAccountsAccessController(context: CodexAccountsAccessCon
     }, [apiKeyUsageMap]);
 
     useEffect(() => {
-      let active = true;
       let running = false;
-      const refresh = async () => {
-        if (document.hidden || running) return;
+      const refresh = async (canContinue: () => boolean) => {
+        if (running) return;
         running = true;
-        const cache = readCodexApiKeyUsageCache();
-        const remoteAccounts = accounts.filter(account => cache[account.id]?.summary?.cockpit);
-        let index = 0;
         try {
+          const cache = readCodexApiKeyUsageCache();
+          const remoteAccounts = accounts.filter(account => cache[account.id]?.summary?.cockpit);
+          let index = 0;
           await Promise.all(Array.from({ length: 2 }, async () => {
-            while (active && !document.hidden && index < remoteAccounts.length) {
+            while (canContinue() && index < remoteAccounts.length) {
               await refreshApiKeyUsage(remoteAccounts[index++]);
             }
           }));
         } finally { running = false; }
       };
-      const timer = window.setInterval(() => { void refresh().catch(() => {}); }, 30_000);
-      return () => { active = false; window.clearInterval(timer); };
+      return subscribeVisibleInterval((canContinue) => { void refresh(canContinue).catch(() => {}); }, 30_000);
     }, [accounts, refreshApiKeyUsage]);
 
     useEffect(() => {

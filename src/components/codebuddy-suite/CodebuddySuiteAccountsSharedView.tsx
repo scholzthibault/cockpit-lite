@@ -20,6 +20,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  Crosshair,
   Plus,
   RefreshCw,
   Download,
@@ -199,6 +200,7 @@ export interface CodebuddySuiteAccountsPlatformConfig<
   renderCardNotice?: (account: TAccount) => ReactNode;
   /** 卡片操作按钮组里的额外按钮（如单账号探测） */
   renderCardActionExtra?: (account: TAccount) => ReactNode;
+  onBatchProbe?: () => void;
   usagePrefix: string;
   quotaPrefix: string;
   tableUsageClassName: string;
@@ -460,7 +462,7 @@ export function CodebuddySuiteAccountsSharedView<
   }, [accountSync, accounts.length, showSyncConfirm, syncing, t]);
 
   const isAbnormalAccount = useCallback(
-    (account: TAccount) => !platformConfig.getUsage(account).isNormal,
+    (account: TAccount) => platformConfig.isAuthExpired?.(account) || !platformConfig.getUsage(account).isNormal,
     [platformConfig],
   );
 
@@ -470,6 +472,10 @@ export function CodebuddySuiteAccountsSharedView<
     const match = platformConfig.pageClassName.replace(/-accounts-page$/, '');
     return match || 'workbuddy';
   }, [platformConfig.accountPlatformKey, platformConfig.pageClassName, platformConfig.quickSettingsType]);
+
+  const reauthTarget = platformConfig.reauthorizingAccount;
+  const quickReauth = platformKey === "workbuddy" && !!reauthTarget;
+  const reauthLabel = reauthTarget ? maskAccountText(platformConfig.getDisplayEmail(reauthTarget)) : "";
 
   const grouping = usePlatformAccountGroups(platformKey, () => toggleSelectAll(Array.from(selected)));
 
@@ -616,8 +622,10 @@ export function CodebuddySuiteAccountsSharedView<
       const hasQuotaData = quotaSummary != null || platformConfig.hasQuotaData(account, groups);
       const authExpired = platformConfig.isAuthExpired?.(account);
       const refreshFailed = !authExpired && !!account.quota_query_last_error?.trim();
-      const reauthorizationReason =
-        platformConfig.getReauthorizationReason?.(account) || null;
+      const expiredWithAction = authExpired && !!platformConfig.onReauthorize;
+      const reauthorizationReason = expiredWithAction
+        ? t('common.shared.quota.authExpired')
+        : platformConfig.getReauthorizationReason?.(account);
       const shouldShowQuota = hasQuotaData;
       const statusText = refreshFailed
         ? t(
@@ -646,7 +654,7 @@ export function CodebuddySuiteAccountsSharedView<
               {platformConfig.onReauthorize && (
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline quota-error-action"
+                  className={`btn btn-sm ${expiredWithAction ? "btn-primary" : "btn-outline"} quota-error-action`}
                   onClick={() => platformConfig.onReauthorize?.(account)}
                 >
                   <KeyRound size={12} />
@@ -655,7 +663,7 @@ export function CodebuddySuiteAccountsSharedView<
               )}
             </div>
           )}
-          <div className="quota-item">
+          {!expiredWithAction && <div className="quota-item">
             <div className="quota-header">
               <span className="quota-name">
                 {t(`${platformConfig.usagePrefix}.usage`, "用量状态")}
@@ -664,7 +672,7 @@ export function CodebuddySuiteAccountsSharedView<
                 ? <span>{platformConfig.usageUnavailableText}</span>
                 : renderUsageInfo(account)}
             </div>
-          </div>
+          </div>}
           <div
             className={`quota-item ${platformConfig.usagePrefix}-quota-item`}
           >
@@ -681,7 +689,13 @@ export function CodebuddySuiteAccountsSharedView<
                 {platformConfig.renderQuotaAction?.(account)}
               </div>
             )}
-            {(authExpired || refreshFailed) && hasQuotaData && (
+            {expiredWithAction && hasQuotaData ? (
+              <span className="suite-cached-quota">
+                {timeDisplayMode === "refresh" && updatedAtText
+                  ? t("common.shared.quota.lastSuccessfulQuery", { time: updatedAtText })
+                  : t("common.shared.quota.cachedData")}
+              </span>
+            ) : (authExpired || refreshFailed) && hasQuotaData && (
               <div className={`quota-cache-warning ${variant === "table" ? "table" : ""}`} role="status">
                 <CircleAlert size={14} />
                 <div className="quota-cache-warning-content">
@@ -1153,6 +1167,18 @@ export function CodebuddySuiteAccountsSharedView<
             />
           </button>
           <ResponsiveDisclosure>
+            {platformConfig.onBatchProbe && (
+              <button
+                type="button"
+                className="btn btn-secondary icon-only"
+                title={t("workbuddy.modelProbe.title")}
+                aria-label={t("workbuddy.modelProbe.title")}
+                aria-haspopup="dialog"
+                onClick={platformConfig.onBatchProbe}
+              >
+                <Crosshair size={14} aria-hidden="true" />
+              </button>
+            )}
             {accountSync && (
               <button
                 className="btn btn-secondary icon-only"
@@ -1521,17 +1547,16 @@ export function CodebuddySuiteAccountsSharedView<
                 {addTab === "oauth" && addStatus !== "success" && (
                   <div className="add-section oauth-section">
                     {platformConfig.oauthProviderControl}
-                    {platformConfig.reauthorizingAccount && (
+                    {reauthTarget && (
                       <div className="oauth-reauthorization-target">
                         <KeyRound size={14} />
-                        <span>{t("common.reauthorize", "重新授权")}</span>
-                        <strong>
-                          {maskAccountText(
-                            platformConfig.getDisplayEmail(
-                              platformConfig.reauthorizingAccount,
-                            ),
-                          )}
-                        </strong>
+                        <span>{t("common.reauthorize")}</span>
+                        <strong title={reauthLabel}>{reauthLabel}</strong>
+                        {quickReauth && (
+                          <span className={`tier-badge account-picker-plan ${resolvePlanBadge(reauthTarget).className}`}>
+                            {resolvePlanBadge(reauthTarget).label}
+                          </span>
+                        )}
                       </div>
                     )}
                     {showDevtoolsOauth && (
@@ -1549,11 +1574,13 @@ export function CodebuddySuiteAccountsSharedView<
                         </button>
                       </div>
                     )}
-                    <p className="section-desc">
-                      {isDevtoolsOauth
-                        ? t("common.shared.oauth.devtoolsDesc")
-                        : t(platformConfig.oauthDescKey, platformConfig.oauthDescDefault)}
-                    </p>
+                    {!quickReauth && (
+                      <p className="section-desc">
+                        {isDevtoolsOauth
+                          ? t("common.shared.oauth.devtoolsDesc")
+                          : t(platformConfig.oauthDescKey, platformConfig.oauthDescDefault)}
+                      </p>
+                    )}
                     {oauthPrepareError ? (
                       <div className="add-status error">
                         <CircleAlert size={16} />

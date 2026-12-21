@@ -50,6 +50,7 @@
     "auth": "Autorizace aktuálního účtu {{to}} se nezdařila. Pro pokračování se přepíná účet."
   },
   "antigravityLaunch": {
+    "reloadUnconfirmed": "Účet přepnut. Opětovné načtení služby nelze potvrdit. Restartujte vybraného klienta.",
     "desktopRestartRequired": "Účet byl přepnut. Změna se projeví po zavření a opětovném otevření aplikace Antigravity.",
     "standaloneAcp": "Synchronizovat samostatné ACP / doplněk IDE",
     "standaloneAcpReconnect": "Znovu připojte samostatné ACP, aby nové relace používaly tento účet.",
@@ -103,6 +104,7 @@
     "sharedCopySource": "Zkopíruje složku nastavení vybrané instance.",
     "title": "Vybrat klienta",
     "switchOnly": "Jen přepnout",
+    "desktopAccountSelected": "V aplikaci Cockpit je vybrán účet {{email}}. Ověřte, ke kterému účtu jste přihlášeni v Antigravity.",
     "switchAndLaunch": "Přepnout a spustit",
     "homeDirectory": "Domovská složka",
     "invalidDirectory": "Vyberte existující složku.",
@@ -385,6 +387,7 @@
       "resetsAt": "Obnovení",
       "offline": "Offline · uložená data"
     },
+    "operationFailedTitle": "Operace se nezdařila",
     "networkErrors": {
       "recoveryExhausted": "Opakovaná selhání komunikace s nadřazenou službou překročila limit obnovy tohoto požadavku. Automatické opakování bylo zastaveno. Před dalším pokusem zkontrolujte proxy nebo síť; tato chyba neznamená vyčerpání kvóty účtu.",
       "upstream": "nadřazené službě",
@@ -775,6 +778,18 @@
         "retry": "Znovu vygenerovat autorizační údaje",
         "timeoutRetry": "Obnovit autorizační odkaz",
         "waiting": "Čekání na autorizaci...",
+        "accountSaved": "Účet byl uložen",
+        "accountSaveFailed": "Účet se nepodařilo uložit",
+        "checkInApp": "Zkontrolujte výsledek v aplikaci",
+        "copyAuthLink": "Kopírovat odkaz k přihlášení",
+        "copyAuthFailed": "Odkaz nelze zkopírovat. Zkuste to znovu.",
+        "codeRejected": "Kód byl odmítnut. Znovu otevřete prohlížeč a vložte nový kód.",
+        "sessionTimeout": "Čas pro přihlášení vypršel. Otevřete znovu prohlížeč.",
+        "denied": "Google neudělil přístup. Zkuste se přihlásit znovu.",
+        "copyError": "Kopírovat chybu",
+        "retryLogin": "Přihlášení se nezdařilo. Znovu otevřete prohlížeč a zkuste to znovu.",
+        "codeLabel": "Autorizační kód",
+        "confirmCode": "Potvrdit přihlášení",
         "manualCallbackLabel": "Ručně zadat callback URL",
         "manualCallbackPlaceholder": "Vložte celý callback URL, např.: http://localhost:1455/auth/callback?code=...&state=...",
         "devtoolsLogin": "Přihlášení přes vývojářské nástroje WeChat",
@@ -1610,7 +1625,7 @@
       "autoRefresh": "Automatické obnovení kvóty Antigravity IDE",
       "codexAutoRefresh": "Automatické obnovení kvóty Codex",
       "autoRefreshDesc": "Frekvence aktualizace na pozadí",
-      "antigravityAutoRefreshDesc": "Zjišťuje kvótu přes rozhraní API Googlu v nastaveném intervalu. Chcete-li tyto dotazy zastavit, vypněte automatické obnovování i probouzení při obnovení kvóty. Při živé synchronizaci ukazatele kvóty se aktivní účet vynechává.",
+      "antigravityAutoRefreshDesc": "Pravidelně kontrolovat kvótu přes agy. Při živé synchronizaci se aktuální účet přeskočí.",
       "codexAutoRefreshDesc": "Frekvence aktualizace na pozadí",
       "autoRefreshDisabled": "Zakázáno",
       "autoRefreshCustom": "Vlastní...",
@@ -1795,8 +1810,8 @@
       "sideNavLayoutDesc": "Přepnutí mezi původním a klasickým rozložením postranního panelu",
       "sideNavLayoutOriginal": "Původní rozložení",
       "sideNavLayoutClassic": "Klasické rozložení",
-      "antigravityDualSwitchNoRestart": "Duální přepnutí bez restartu",
-      "antigravityDualSwitchNoRestartDesc": "Při přepnutí účtu se v jednom kroku zapíší lokální data účtu a provede plynulé přepnutí rozšíření bez restartu Antigravity IDE.",
+      "antigravityDualSwitchNoRestart": "Ponechat okna otevřená",
+      "antigravityDualSwitchNoRestartDesc": "Při sdíleném přihlášení se znovu načte služba vybraného klienta. Samostatná IDE používají rozšíření. Změna proxy může vyžadovat restart.",
       "appAutoLaunch": "Spustit Cockpit Tools po přihlášení",
       "appAutoLaunchDesc": "Spustit po přihlášení. Při chybě PowerShell při startu Windows vypněte.",
       "startupWakeupDisabled": "Vypnuto",
@@ -2406,19 +2421,20 @@
       "cliRequired": "CLI není nainstalované",
       "cliOutdated": "CLI je zastaralé",
       "install": {
-        "bannerMissingTitle": "Doporučujeme nainstalovat Antigravity CLI (agy) pro oficiální kvóty",
+        "bannerMissingTitle": "Instalovat agy CLI",
         "bannerOutdatedTitle": "agy v{{current}} je zastaralé (vyžadováno v{{minimum}}+)",
-        "bannerDesc": "Kvóty můžete obnovovat i bez instalace agy.",
+        "bannerDesc": "Jednotné přihlášení a jeho obnovení vyžaduje agy v{{version}} nebo novější.",
         "installAction": "Nainstalovat agy",
         "upgradeAction": "Aktualizovat agy",
         "configureAction": "Nastavit cestu",
-        "dismissAction": "Skrýt",
+        "dismissAction": "Připomenout za 24 h",
         "installingShort": "Instalace...",
         "modalTitle": "Instalace a nastavení Antigravity CLI (agy)",
         "statusLabel": "Aktuální stav",
         "statusReady": "Připraveno (v{{version}})",
         "statusOutdated": "Zastaralé (v{{version}})",
         "minimumVersionLabel": "Minimální verze",
+        "versionRequirements": "Kvóta v{{quota}}+ · Jednotné přihlášení v{{login}}+",
         "currentPathLabel": "Aktivní cesta",
         "defaultPathLabel": "Výchozí umístění",
         "autoSectionTitle": "Instalovat z oficiálního zdroje",
@@ -2539,19 +2555,17 @@
       "renamePlaceholder": "Nový název štítku",
       "renamingGlobal": "Přejmenování štítku ve všech účtech:",
       "title": "Upravit štítky",
-      "hint": "Maximálně {{max}} štítků. Každý štítek může mít nejvýše {{maxLength}} znaků.",
+      "hint": "Každý štítek může mít nejvýše {{maxLength}} znaků.",
       "empty": "Žádné dostupné štítky",
       "suggestionsTitle": "Filtrovat štítky",
       "suggestionsEmpty": "Žádné dostupné štítky",
-      "inputPlaceholder": "Zadejte štítek (zbývá {{remaining}})",
-      "inputDisabledPlaceholder": "Byl dosažen limit štítků",
+      "inputPlaceholder": "Zadejte štítek",
       "add": "Přidat",
       "save": "Uložit štítky",
       "error": {
         "empty": "Štítek nesmí být prázdný",
         "tooLong": "Štítek může mít maximálně {{max}} znaků",
-        "duplicate": "Štítek už existuje",
-        "tooMany": "Můžete přidat až {{max}} štítků"
+        "duplicate": "Štítek už existuje"
       },
       "notesLabel": "Poznámka",
       "notesPlaceholder": "Zadejte poznámku. Ponechte prázdné pro vymazání",
@@ -2646,7 +2660,20 @@
       "start": "Spustit OAuth autorizaci",
       "continue": "Autorizováno, pokračovat",
       "linkLabel": "Autorizační odkaz",
-      "generatingLink": "Generuji autorizační odkaz..."
+      "generatingLink": "Generuji autorizační odkaz...",
+      "updateClient": "Aktualizujte {{client}} na verzi {{version}} nebo novější a zkuste to znovu.",
+      "versionUnknown": "Verzi klienta nelze ověřit. Zkontrolujte cestu k instalaci a zkuste to znovu.",
+      "modeUnified": "Přes Google",
+      "openGoogle": "Přihlásit přes Google",
+      "authorizeNow": "Autorizovat",
+      "unifiedHint": "Přihlaste se ke Googlu v prohlížeči a zkopírujte kód na stránce.",
+      "unifiedCallbackPlaceholder": "Vložte kód od Googlu",
+      "unifiedCliRequired": "Sjednocené / Team OAuth vyžaduje oficiální agy CLI (v1.5.28+). Nejprve jej nainstalujte nebo nastavte cestu.",
+      "cliProbeTimeout": "Vypršel časový limit kontroly verze agy. Zkuste to znovu.",
+      "cliProbeFailed": "Nelze spustit agy pro kontrolu verze. Zkontrolujte cestu k CLI a zkuste to znovu.",
+      "cliProbeInvalidVersion": "Verzi agy nelze rozpoznat. Zkontrolujte výstup příkazu agy --version.",
+      "unifiedCliOutdated": "Nainstalovaná verze agy CLI je pro sjednocené / Team OAuth příliš stará. Aktualizujte na v1.5.28+.",
+      "googleCallbackError": "Google vrátil chybu OAuth ({{error}}). U účtů Workspace / Team / Enterprise přepněte na režim „Jednotné (agy)“ a zkuste to znovu."
     },
     "token": {
       "desc": "Vložte refresh_token nebo JSON účtů pro hromadný import.",
@@ -2875,9 +2902,12 @@
     "switched": "Přepnuto na {{email}}",
     "switchFailed": "Přepnutí selhalo: {{error}}",
     "antigravitySwitchBusy": "Probíhá přepnutí účtu Antigravity. Zkuste to za chvíli znovu.",
+    "antigravityRenewalFailed": "Požadavek se nezdařil. Zkontrolujte připojení a zkuste to znovu. Uložené přihlášení se nezměnilo.",
     "antigravitySwitchPrepareTimeout": "Vypršel časový limit přípravy účtu Antigravity. Zkuste to znovu.",
     "antigravityWindowsCredentialStoreCapacity": "Správce přihlašovacích údajů Windows může být plný. V Ovládacích panelech otevřete Uživatelské účty a Správce přihlašovacích údajů. Odeberte pouze nepotřebné přihlašovací údaje Windows a akci opakujte.",
-    "antigravityUnifiedLoginUnavailable": "Jednotné přihlášení do Antigravity nelze ověřit. Před přepnutím účtu se znovu přihlaste v aplikaci pro počítač.",
+    "antigravityUnifiedLoginUnavailable": "Přihlášení není dostupné. Znovu autorizujte původní účet Google.",
+    "antigravityResumeLogin": "Přihlášení není dostupné. Pro pokračování v akci znovu autorizujte původní účet Google.",
+    "antigravityInsufficientScope": "Chybí potřebná oprávnění. Znovu autorizujte původní účet Google.",
     "antigravityWindowsCredentialTooLarge": "Tento přihlašovací údaj překračuje limit Windows 2 560 bajtů na položku.",
     "antigravitySwitchStateSaveFailed": "Přihlašovací údaje klienta byly přepnuty, ale místní stav účtu se nepodařilo uložit: {{error}}. Zkuste přepnutí znovu.",
     "antigravityLegacyUnsupported": "Antigravity 2.0.0 a novější zde není podporováno. Vyberte verzi Antigravity nižší než 2.0.0, nebo použijte Antigravity IDE.",
@@ -2924,10 +2954,9 @@
       },
       "runHint": {
         "title": "Poznámky k ověření",
-        "line1": "„Zkontrolovat nyní“ odešle minimální chat požadavek simulací klienta Antigravity IDE přes lokální bránu a oficiální protokol Language Server.",
+        "line1": "Okamžitá kontrola odešle přes agy krátký požadavek na chat pomocí ACP.",
         "line2": "Tento proces spotřebuje malé množství tokenů (obvykle jeden krátký dialog). Skutečná spotřeba závisí na modelu a zásadách účtu.",
-        "line3": "Tato akce nemění nastavení úloh probuzení. Pouze zkontroluje dostupnost účtu a zapíše záznam kontroly.",
-        "line4": "Pokud je vrácena chyba 403, je nutné nejprve ověřit účet nebo podat odvolání; výsledek bude obsahovat adresu a rychlé akce."
+        "line3": "Tato akce nemění nastavení úloh probuzení. Pouze zkontroluje dostupnost účtu a zapíše záznam kontroly."
       },
       "deleteConfirm": "Opravdu chcete smazat?"
     },
@@ -2966,7 +2995,7 @@
       "copyValidationUrl": "Kopírovat ověřovací URL",
       "tosViolationTitle": "Porušení TOS",
       "submitAppeal": "Podat odvolání",
-      "copyAppealUrl": "Kopírovat odkaz",
+      "copyAppealUrl": "Kopírovat odkaz na odvolání",
       "copyDebugInfo": "Kopírovat ladicí informace",
       "errorCode": "Kód chyby: {{code}}",
       "trajectoryId": "ID trajektorie: {{id}}",
@@ -3067,10 +3096,7 @@
       "modeCrontab": "🧩 Crontab​",
       "modeQuotaReset": "🔄 Reset kvóty",
       "transportMode": "Způsob probuzení",
-      "transportLanguageServer": "Jazykový server",
-      "transportAcp": "ACP přes CLI",
       "acpTokenLimit": "ACP používá limit výstupu nástroje CLI.",
-      "transportClientless": "Probuzení bez klienta",
       "modelSelect": "Výběr modelu",
       "targetNotListed": "Momentálně není v seznamu",
       "modelHint": "V rámci stejné skupiny kvót vyberte jeden model. Více modelů se spouští postupně.",
@@ -3507,6 +3533,7 @@
         "weekly": "Týdně"
       },
       "sessionResume": {
+        "waitSeconds": "Maximální doba čekání na připravenost každé relace (sekundy)",
         "allRunning": "Všechny relace běžící před zastavením",
         "allRunningHint": "Pouze pro desktopové instance. Po vyčkání na automatické obnovení v Codexu se následující pokyn odešle jednou do každé relace, která po tomto zastavení zůstala přerušená.",
         "title": "Obnovení relace",
@@ -3631,6 +3658,7 @@
       "unsupportedCountryRegion": "Aktuální síťová oblast nepodporuje obnovení autorizace Codexu. Autorizační služba OpenAI odmítla tento síťový výstup. Přepněte na podporovanou oblast a zkuste to znovu."
     },
     "switchAuth": {
+      "profileBusy": "Tento profil Codex používá jiná operace. Zkuste to znovu po jejím dokončení.",
       "reauthorizeTitle": "Autorizace Codex vypršela",
       "observationInstance": "Sledovaná instance: {{instance}}",
       "reauthorizeDescription": "Přihlašovací údaje se nepodařilo obnovit a access_token už nelze použít pro službu API. Pokračujte novou autorizací.",
@@ -4509,6 +4537,8 @@
         "max": "Maximální",
         "ultra": "Extrémní"
       },
+      "quotaSkipped": "Přeskočeno",
+      "quotaExhausted": "Přeskočeno kvůli vyčerpanému limitu",
       "scheduleQuotaResetHint": "Úloha se spustí podle posledního zaznamenaného času resetu kvóty účtu. Interval automatického obnovení Codexu zůstane stejný.",
       "scheduleQuotaResetSummary": "Spustit po resetu kvóty",
       "quotaResetWindowLabel": "Podmínka spuštění podle resetovacího okna",
@@ -5806,6 +5836,21 @@
         "policySaved": "Zásady modelů pro Key uloženy",
         "lastUsed": "Naposledy použito",
         "routingAccounts": "Směrovací účty"
+      },
+      "largeUpload": {
+        "title": "Místní fronta odesílání",
+        "thresholdMib": "Práh fronty",
+        "maxParallel": "Souběžná odesílání",
+        "waitSeconds": "Nejdelší čekání",
+        "recoverySeconds": "Doba obnovení",
+        "status": "Příprava {{preparing}} · Odesílání {{active}}/{{limit}} · Ve frontě {{waiting}}",
+        "budget": "Místa {{slots}} · Data {{size}}",
+        "pressure": "Velké požadavky čekají na výstup. Malé lze dále odesílat.",
+        "counts": "Od spuštění · Plná fronta {{rejected}} · Čas vypršel {{timedOut}}",
+        "hint": "Nativní požadavky HTTP Responses (včetně compact) se po rozbalení zastaví na prahu fronty. Hlavičky odpovědi uvolní místo. Doba obnovení platí jen pro zařazené požadavky od 20 MiB. Kratší lhůty a limity opakování platí dál. Uložte zvlášť pro okamžité použití.",
+        "readFailed": "Nastavení nebo stav nelze načíst. Zkuste to znovu nebo obnovte výchozí hodnoty.",
+        "saveFailed": "Uložení selhalo. Úpravy zůstaly zachovány. Zkuste to znovu.",
+        "invalid": "Zadejte celá čísla v uvedených rozsazích."
       },
       "routing": {
         "optionsTitle": "Volby směrování",
@@ -9401,6 +9446,13 @@
     "modelsEmpty": "Vzdáleně není nastaven pevný seznam modelů. Po uložení Codex použije schopnosti služby."
   },
   "apiKeyFun": {
+    "route": {
+      "label": "Trasa API",
+      "global": "Globální (doporučeno)",
+      "mainland": "Pevninská Čína",
+      "limit": "Bez generování obrázků a videí",
+      "custom": "Vlastní"
+    },
     "eyebrow": "Přepojení",
     "title": "Relay APIKEY.FUN",
     "description": "Oficiální partnerský relay Cockpit poskytuje stabilní, otevřený a cenově výhodný API přístup k velkým modelům. Podporuje hlavní modely jako Claude, ChatGPT, Grok, Gemini, Zhipu GLM, Kimi a DeepSeek a hodí se pro jednotnou konfiguraci v Codex, Gemini CLI, Claude Code a dalších vývojářských nástrojích. Registrací přes exkluzivní odkaz Cockpit můžete získat trvalou slevu až 5% na dobíjení.",
@@ -9556,18 +9608,8 @@
       "family": "Skupina",
       "platform": "Aktuální systém",
       "unsupportedGroup": "Cockpit Tools zatím nemá šablonu nastavení klienta pro rozhraní APIKEY.FUN {{family}}. Klienta, který toto rozhraní podporuje, můžete nastavit ručně."
-    },
-    "campaign": {
-      "badge": "11.11",
-      "title": "Bonus 11,11 % k dobití",
-      "description": "Pro nové i stávající uživatele.",
-      "period": "Období akce: 1.–11. listopadu 2026 (UTC+8)",
-      "terms": "Podmínky najdete na stránce akce.",
-      "action": "Zobrazit akci",
-      "inactive": "Tato akce právě neprobíhá.",
-      "label": "Časově omezená akce 11.11",
-      "promotionDescription": "Oslavte 11.11 s oficiálním partnerem Cockpit pro zprostředkování API. Noví i stávající uživatelé získají během akce bonus 11,11 % k dobití. K dispozici jsou Claude, ChatGPT, Gemini a další přední modely."
     }
+
   },
   "grok": {
     "emptyBillingQuota": "Fakturace Grok nevrátila údaje o kvótě. Zkuste to později.",

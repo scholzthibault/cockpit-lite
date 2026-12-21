@@ -119,7 +119,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
       "https://api-bwg.cubence.com/v1",
     ],
     website: "https://cubence.com",
-    apiKeyUrl: "https://cubence.com/signup?source=ccs",
+    apiKeyUrl: "https://cubence.com/signup",
     isPartner: true,
   },
   {
@@ -193,7 +193,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     baseUrls: ["https://api.modelverse.cn/v1"],
     website: "https://www.compshare.cn",
     apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
+      "https://www.compshare.cn/coding-plan",
     isPartner: true,
   },
   {
@@ -281,7 +281,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     baseUrls: ["https://open.bigmodel.cn/api/coding/paas/v4"],
     modelCatalog: ["glm-5.1"],
     website: "https://open.bigmodel.cn",
-    apiKeyUrl: "https://www.bigmodel.cn/claude-code?ic=RRVJPB5SII",
+    apiKeyUrl: "https://www.bigmodel.cn/claude-code",
   },
   {
     id: "zhipu_glm_en",
@@ -289,7 +289,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     baseUrls: ["https://api.z.ai/api/coding/paas/v4"],
     modelCatalog: ["glm-5.1"],
     website: "https://z.ai",
-    apiKeyUrl: "https://z.ai/subscribe?ic=8JVLJQFSKB",
+    apiKeyUrl: "https://z.ai/subscribe",
   },
   {
     id: "volcengine_agentplan",
@@ -413,7 +413,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     baseUrls: ["https://cp.compshare.cn/v1"],
     website: "https://www.compshare.cn",
     apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
+      "https://www.compshare.cn/coding-plan",
   },
   {
     id: "lemondata",

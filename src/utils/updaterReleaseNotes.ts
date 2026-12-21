@@ -115,9 +115,11 @@ export function prependUpdaterReleaseHighlights(
 export function resolveUpdaterDownloadUrl(
   version: string,
   rawJson?: Record<string, unknown>,
+  windowsPortable = false,
 ): string {
   // LITE 构建：忽略上游 latest.json 里的任何链接，统一落到本仓库 Lite 发布页。
   void version;
   void rawJson;
+  void windowsPortable;
   return LITE_RELEASES_URL;
 }

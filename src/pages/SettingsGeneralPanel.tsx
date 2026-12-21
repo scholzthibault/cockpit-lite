@@ -14,6 +14,7 @@ import { UI_SCALE_OPTION_STRINGS as UI_SCALE_OPTIONS } from '../utils/uiScale';
 import { setClaudeQuotaDisplayRemainingEnabled } from '../utils/claudeQuotaDisplayPreference';
 import { SettingsAccountTransferSection } from '../components/SettingsAccountTransferSection';
 import type { SideNavLayoutMode } from '../stores/useSideNavLayoutStore';
+import { LITE_MODE } from '../components/layout/useSideNavEntries';
 import './settings/Settings.css';
 import { Save, AlertCircle, RefreshCw } from 'lucide-react';
 import type { SettingsPageViewProps } from "./SettingsPageView";
@@ -1078,6 +1079,7 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
 
               <DataDirectorySetting />
 
+                            {!LITE_MODE && (
               <div className="settings-row">
                 <div className="row-label">
                   <div className="row-title">
@@ -1101,6 +1103,7 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
                   </label>
                 </div>
               </div>
+              )}
 
               <StartupPageSetting value={startupPage} onChange={setStartupPage} />
 
@@ -1282,16 +1285,10 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
                 <div className="settings-row">
                   <div className="row-label">
                     <div className="row-title">
-                      {t(
-                        'settings.general.antigravityDualSwitchNoRestart',
-                        '无感双通道切号（不重启）'
-                      )}
+                      {t('settings.general.antigravityDualSwitchNoRestart')}
                     </div>
                     <div className="row-desc">
-                      {t(
-                        'settings.general.antigravityDualSwitchNoRestartDesc',
-                        '切号时同时执行本地落盘与扩展无感切号，不再自动重启 Antigravity IDE。'
-                      )}
+                      {t('settings.general.antigravityDualSwitchNoRestartDesc')}
                     </div>
                   </div>
                   <div className="row-control">

@@ -32,7 +32,7 @@ export interface ClaudeApiProviderPreset {
 
 export const CLAUDE_API_PROVIDER_CUSTOM_ID = 'custom';
 export const CLAUDE_APIKEY_FUN_PROVIDER_ID = 'apikey_fun';
-export const CLAUDE_APIKEY_FUN_BASE_URL = APIKEY_FUN_GLOBAL_ENDPOINT;
+export { APIKEY_FUN_GLOBAL_ENDPOINT as CLAUDE_APIKEY_FUN_BASE_URL };
 
 const CLAUDE_MODEL_ENV_KEYS = [
   'ANTHROPIC_MODEL',
@@ -104,7 +104,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'Unity2.ai',
     baseUrl: 'https://api.unity2.ai',
     website: 'https://unity2.ai',
-    apiKeyUrl: 'https://unity2.ai/register?source=ccs',
+    apiKeyUrl: 'https://unity2.ai/register',
     isPartner: true,
   }),
   createClaudeApiProviderPreset({
@@ -112,7 +112,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'Zhipu GLM',
     baseUrl: 'https://open.bigmodel.cn/api/anthropic',
     website: 'https://open.bigmodel.cn',
-    apiKeyUrl: 'https://www.bigmodel.cn/claude-code?ic=RRVJPB5SII',
+    apiKeyUrl: 'https://www.bigmodel.cn/claude-code',
     extraEnv: modelEnv('glm-5.1'),
   }),
   createClaudeApiProviderPreset({
@@ -120,7 +120,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'Zhipu GLM en',
     baseUrl: 'https://api.z.ai/api/anthropic',
     website: 'https://z.ai',
-    apiKeyUrl: 'https://z.ai/subscribe?ic=8JVLJQFSKB',
+    apiKeyUrl: 'https://z.ai/subscribe',
     extraEnv: modelEnv('glm-5.1'),
   }),
   createClaudeApiProviderPreset({
@@ -365,7 +365,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
       'https://api-bwg.cubence.com',
     ],
     website: 'https://cubence.com',
-    apiKeyUrl: 'https://cubence.com/signup?source=ccs',
+    apiKeyUrl: 'https://cubence.com/signup',
     isPartner: true,
   }),
   createClaudeApiProviderPreset({
@@ -420,7 +420,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'Compshare',
     baseUrl: 'https://api.modelverse.cn',
     website: 'https://www.compshare.cn',
-    apiKeyUrl: 'https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch',
+    apiKeyUrl: 'https://www.compshare.cn/coding-plan',
     isPartner: true,
   }),
   createClaudeApiProviderPreset({
@@ -428,7 +428,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'Compshare Coding Plan',
     baseUrl: 'https://cp.compshare.cn',
     website: 'https://www.compshare.cn',
-    apiKeyUrl: 'https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch',
+    apiKeyUrl: 'https://www.compshare.cn/coding-plan',
     isPartner: true,
   }),
   createClaudeApiProviderPreset({
@@ -703,7 +703,7 @@ export const CLAUDE_API_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset[] = [
   {
     id: CLAUDE_APIKEY_FUN_PROVIDER_ID,
     name: 'APIKEY.FUN',
-    baseUrls: [CLAUDE_APIKEY_FUN_BASE_URL, APIKEY_FUN_DIRECT_ENDPOINT],
+    get baseUrls() { return [APIKEY_FUN_GLOBAL_ENDPOINT, APIKEY_FUN_DIRECT_ENDPOINT]; },
     apiKeyField: 'ANTHROPIC_AUTH_TOKEN',
     website: 'https://apikey.fan',
     apiKeyUrl: APIKEY_FUN_REGISTER_URL,
@@ -728,8 +728,8 @@ export const CLAUDE_API_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset[] = [
     name: 'Shengsuanyun',
     baseUrls: ['https://router.shengsuanyun.com/api'],
     apiKeyField: 'ANTHROPIC_AUTH_TOKEN',
-    website: 'https://www.shengsuanyun.com/?from=CH_4HHXMRYF',
-    apiKeyUrl: 'https://www.shengsuanyun.com/?from=CH_4HHXMRYF',
+    website: 'https://www.shengsuanyun.com/',
+    apiKeyUrl: 'https://www.shengsuanyun.com/',
     isPartner: true,
     modelCatalog: [
       'anthropic/claude-sonnet-4.6',
@@ -749,7 +749,7 @@ export const CLAUDE_API_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset[] = [
     baseUrls: ['https://api.pateway.ai'],
     apiKeyField: 'ANTHROPIC_API_KEY',
     website: 'https://pateway.ai',
-    apiKeyUrl: 'https://pateway.ai/?ch=etzpm8#/',
+    apiKeyUrl: 'https://pateway.ai/#/',
     isPartner: true,
   },
   {

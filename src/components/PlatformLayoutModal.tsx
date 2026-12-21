@@ -28,6 +28,7 @@ import {
 import apiKeyFunIcon from '../assets/icons/apikey-fun.png';
 import { isMenuVisiblePlatform, isTrayPlatform, MENU_VISIBLE_PLATFORM_IDS, PlatformId } from '../types/platform';
 import { useSponsorStore } from '../stores/useSponsorStore';
+import { LITE_MODE, LITE_ALLOWED_PLATFORMS } from './layout/useSideNavEntries';
 import { useRemoteConfigStore } from '../stores/useRemoteConfigStore';
 import { useSideNavLayoutStore } from '../stores/useSideNavLayoutStore';
 import {
@@ -405,7 +406,8 @@ export function PlatformLayoutModal({
     removePlatformGroup,
     resetPlatformLayout,
   } = usePlatformLayoutStore();
-  const apiRelayEntryEnabled = useSponsorStore((state) => Boolean(state.state.sponsorModule));
+  const sponsorRelayEnabled = useSponsorStore((state) => Boolean(state.state.sponsorModule));
+  const apiRelayEntryEnabled = !LITE_MODE && sponsorRelayEnabled;
 
   const [customIcons, setCustomIcons] = useState<PlatformLayoutCustomIcon[]>(() => loadCustomIcons());
   const [customIconStorageFailed, setCustomIconStorageFailed] = useState(false);
@@ -488,6 +490,9 @@ export function PlatformLayoutModal({
         if (!isMenuVisiblePlatform(platformId)) {
           continue;
         }
+        if (LITE_MODE && !LITE_ALLOWED_PLATFORMS.has(platformId)) {
+          continue;
+        }
         result.push({
           id: entryId,
           type: 'platform',
@@ -513,7 +518,9 @@ export function PlatformLayoutModal({
         continue;
       }
 
-      const visiblePlatformIds = resolveEntryPlatformIds(entryId, platformGroups).filter(isMenuVisiblePlatform);
+      const visiblePlatformIds = resolveEntryPlatformIds(entryId, platformGroups).filter(
+        (id) => isMenuVisiblePlatform(id) && (!LITE_MODE || LITE_ALLOWED_PLATFORMS.has(id)),
+      );
       if (visiblePlatformIds.length === 0) {
         continue;
       }

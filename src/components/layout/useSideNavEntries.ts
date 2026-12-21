@@ -27,7 +27,7 @@ export type SideNavEntryId = PlatformLayoutEntryId | ApiRelayLayoutEntryId;
  */
 export const LITE_MODE = true;
 /** LITE 模式下允许出现在侧边栏的平台 */
-const LITE_ALLOWED_PLATFORMS = new Set<PlatformId>([
+export const LITE_ALLOWED_PLATFORMS = new Set<PlatformId>([
   'codex',
   'codex_api_service',
   // Google Gemini 入口（Antigravity 主程序 + IDE）
