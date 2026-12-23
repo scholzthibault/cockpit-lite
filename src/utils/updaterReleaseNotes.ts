@@ -41,14 +41,9 @@ function pickLiteAsset(
       || byName((name) => name.endsWith('.appimage'))
       || byName((name) => name.endsWith('.rpm'));
   }
-  // Unknown platform: fall back to a portable Windows package if present.
   return byName((name) => name.endsWith('x64-portable.zip')) || null;
 }
 
-/**
- * LITE 构建：检查本仓库是否已经发布了对应版本 vX-lite 的构建，
- * 并挑选当前平台对应的安装包/便携包直链。
- */
 export async function resolveLiteUpdateDownload(
   version: string,
   runtime?: UpdateRuntimeInfo | null,
