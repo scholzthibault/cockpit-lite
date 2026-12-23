@@ -583,7 +583,7 @@ export const CLAUDE_DESKTOP_GATEWAY_PROVIDER_PRESETS: readonly ClaudeDesktopGate
     authScheme: 'bearer',
     connectionMode: 'direct',
     website: 'https://aigocode.com',
-    apiKeyUrl: 'https://aigocode.com/invite/CC-SWITCH',
+    apiKeyUrl: 'https://aigocode.com',
     isPartner: true,
     modelMappings: directRoutes(),
   },

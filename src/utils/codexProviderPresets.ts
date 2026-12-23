@@ -127,7 +127,7 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     name: "AIGoCode",
     baseUrls: ["https://api.aigocode.com"],
     website: "https://aigocode.com",
-    apiKeyUrl: "https://aigocode.com/invite/CC-SWITCH",
+    apiKeyUrl: "https://aigocode.com",
     isPartner: true,
   },
   {

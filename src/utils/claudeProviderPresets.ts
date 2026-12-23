@@ -373,7 +373,7 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
     name: 'AIGoCode',
     baseUrl: 'https://api.aigocode.com',
     website: 'https://aigocode.com',
-    apiKeyUrl: 'https://aigocode.com/invite/CC-SWITCH',
+    apiKeyUrl: 'https://aigocode.com',
     isPartner: true,
   }),
   createClaudeApiProviderPreset({
