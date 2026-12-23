@@ -13,6 +13,7 @@ export interface UpdateInfo {
   latest_version: string;
   current_version: string;
   download_url: string;
+  lite_build_pending?: boolean;
   release_notes: string;
   release_notes_zh: string;
 }
@@ -114,6 +115,9 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
   }, [isSkipping, onSkipUpdate]);
 
   const handleFallbackDownload = async () => {
+    if (updateInfo?.lite_build_pending) {
+      return;
+    }
     if (updateInfo?.download_url) {
       try {
         await openUrl(updateInfo.download_url);
@@ -177,6 +181,10 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
   }, [releaseNotes]);
 
   const versionMatched = updateInfo ? actionVersion === updateInfo.latest_version : false;
+  const liteBuildPending = Boolean(updateInfo?.lite_build_pending);
+  const litePendingMessage = i18n.language.startsWith('zh')
+    ? 'Lite 版本构建中，暂不可更新，请稍后再试'
+    : 'Lite build is still in progress. Please try again later.';
   const isDownloading = Boolean(updateInfo) && actionState === 'downloading' && versionMatched;
   const isAuthorizing = actionState === 'authorizing';
   const isInstalling = actionState === 'installing';
@@ -287,6 +295,11 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
           <p className="update-message">
             {t('update_notification.message', { current: updateInfo.current_version })}
           </p>
+          {liteBuildPending && (
+            <div className="update-status update-status-retrying" role="status">
+              <span>{litePendingMessage}</span>
+            </div>
+          )}
 
           {isDownloading && (
             <div className="update-progress-container">
@@ -436,7 +449,11 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
               {t('update_notification.downloading', 'Downloading...')}
             </button>
           ) : manualDownloadOnly && !checking ? (
-            <button className="btn btn-primary" onClick={handleFallbackDownload}>
+            <button
+              className="btn btn-primary"
+              onClick={handleFallbackDownload}
+              disabled={liteBuildPending || !updateInfo.download_url}
+            >
               <Download size={16} />
               {t('update_notification.action')}
             </button>
@@ -444,7 +461,7 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
             <button
               className="btn btn-primary"
               onClick={handleTriggerUpdate}
-              disabled={!onPrimaryAction}
+              disabled={!onPrimaryAction || liteBuildPending}
             >
               <Download size={16} />
               {t('update_notification.updateNow', 'Update Now')}

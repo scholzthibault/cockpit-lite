@@ -1,9 +1,89 @@
+import type { UpdateRuntimeInfo } from '../types/updater';
+
 const ZH_SECTION_HEADER = '## 更新日志（中文）';
 const EN_SECTION_HEADER = '## Changelog (English)';
 // LITE 构建：更新检查仍然读取上游发布信息（便于知道有新版本），
 // 但一切跳转/下载都指向本仓库的 Lite 发布页，绝不指向上游。
 export const LITE_RELEASES_URL =
   'https://github.com/scholzthibault/cockpit-lite/releases/latest';
+
+type LiteReleaseAsset = {
+  name?: string;
+  browser_download_url?: string;
+};
+
+type LiteReleasePayload = {
+  assets?: LiteReleaseAsset[];
+};
+
+function pickLiteAsset(
+  assets: LiteReleaseAsset[],
+  runtime: UpdateRuntimeInfo | null | undefined,
+): LiteReleaseAsset | null {
+  const byName = (predicate: (name: string) => boolean) =>
+    assets.find((asset) => asset.browser_download_url && predicate((asset.name || '').toLowerCase())) || null;
+  const platform = (runtime?.platform || '').toLowerCase();
+
+  if (platform === 'windows') {
+    if (runtime?.windows_portable) {
+      return byName((name) => name.endsWith('x64-portable.zip'));
+    }
+    return byName((name) => name.endsWith('x64-setup.exe'))
+      || byName((name) => name.endsWith('_x64_en-us.msi'))
+      || byName((name) => name.endsWith('x64-portable.zip'));
+  }
+  if (platform === 'macos' || platform === 'darwin') {
+    return byName((name) => name.endsWith('universal.dmg'))
+      || byName((name) => name.endsWith('universal-macos.zip'));
+  }
+  if (platform === 'linux') {
+    return byName((name) => name.endsWith('.deb'))
+      || byName((name) => name.endsWith('.appimage'))
+      || byName((name) => name.endsWith('.rpm'));
+  }
+  // Unknown platform: fall back to a portable Windows package if present.
+  return byName((name) => name.endsWith('x64-portable.zip')) || null;
+}
+
+/**
+ * LITE 构建：检查本仓库是否已经发布了对应版本 vX-lite 的构建，
+ * 并挑选当前平台对应的安装包/便携包直链。
+ */
+export async function resolveLiteUpdateDownload(
+  version: string,
+  runtime?: UpdateRuntimeInfo | null,
+): Promise<{ ready: boolean; downloadUrl: string | null }> {
+  const normalized = version.trim().replace(/^v/i, '');
+  if (!normalized) {
+    return { ready: false, downloadUrl: null };
+  }
+  const tag = `v${normalized}-lite`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(
+      `https://api.github.com/repos/scholzthibault/cockpit-lite/releases/tags/${encodeURIComponent(tag)}`,
+      {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) {
+      return { ready: false, downloadUrl: null };
+    }
+    const payload = await response.json() as LiteReleasePayload;
+    const asset = pickLiteAsset(payload.assets ?? [], runtime);
+    if (!asset?.browser_download_url) {
+      return { ready: false, downloadUrl: null };
+    }
+    return { ready: true, downloadUrl: asset.browser_download_url };
+  } catch {
+    return { ready: false, downloadUrl: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const RELEASE_HIGHLIGHTS: Record<string, { zh: string; en: string }> = {
   '1.3.1': {
     zh: `### 重要更新
@@ -24,11 +104,19 @@ export interface ParsedUpdaterReleaseNotes {
   releaseNotesZh: string;
 }
 
+function stripUpstreamLinks(notes: string): string {
+  // LITE 构建：更新日志来自上游，只保留文字，去掉指向源仓库的链接。
+  return notes
+    .replace(/\[([^\]]+)\]\(https?:\/\/github\.com\/jlcodes99\/[^)]*\)/gi, '$1')
+    .replace(/\(?https?:\/\/github\.com\/jlcodes99[^\s)]*\)?/gi, '')
+    .replace(/[ \t]+$/gm, '');
+}
+
 function normalizeNotes(notes?: string): string {
   if (!notes) {
     return '';
   }
-  return notes.replace(/\r\n/g, '\n').trim();
+  return stripUpstreamLinks(notes.replace(/\r\n/g, '\n')).trim();
 }
 
 function normalizeVersion(version: string): string {

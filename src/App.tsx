@@ -87,7 +87,7 @@ import type {
 import type { RemoteUpdatePromptMode } from './types/remoteConfig';
 import type { Update as UpdaterUpdate } from '@tauri-apps/plugin-updater';
 import {
-  LITE_RELEASES_URL, parseUpdaterReleaseNotes, resolveUpdaterDownloadUrl,
+  parseUpdaterReleaseNotes, resolveLiteUpdateDownload,
 } from './utils/updaterReleaseNotes';
 import { savePendingUpdateNotes } from './services/localUpdateNotes';
 import { CodexWakeupConfirmation } from './components/CodexWakeupConfirmation';
@@ -1433,19 +1433,16 @@ function MainApp() {
   const prepareUpdateNotificationInfo = useCallback(async (update: UpdaterUpdate): Promise<UpdateInfo> => {
     const { releaseNotes, releaseNotesZh } = parseUpdaterReleaseNotes(update.body);
     const currentVersion = update.currentVersion || (await getVersion());
-    const runtime = updateRuntimeInfoRef.current;
-    const manualOnly = !canInstallUpdateInAppForRuntime(runtime, isLinux || isWindowsPlatform());
+    const runtime = updateRuntimeInfoRef.current || (await loadUpdateRuntimeInfo());
+    const liteDownload = await resolveLiteUpdateDownload(update.version, runtime);
     return {
       current_version: currentVersion,
       latest_version: update.version,
-      download_url: resolveUpdaterDownloadUrl(
-        update.version,
-        manualOnly ? undefined : update.rawJson,
-        runtime?.windows_portable,
-      ),
+      download_url: liteDownload.downloadUrl || '',
+      lite_build_pending: !liteDownload.ready,
       release_notes: releaseNotes, release_notes_zh: releaseNotesZh,
     };
-  }, [isLinux, updateRuntimeInfoRef]);
+  }, [isLinux, loadUpdateRuntimeInfo, updateRuntimeInfoRef]);
 
   const handleUpdateCheckResult = useCallback((result: UpdateCheckResult) => {
     const latestVersion = result.latestVersion;
@@ -1823,22 +1820,30 @@ function MainApp() {
     initialUpdate?: UpdaterUpdate,
   ) => {
     // LITE 构建：禁止在应用内下载/安装上游构建（会覆盖精简版并丢失所有定制）。
-    // 更新检查仍读取上游发布信息以便获知有新版本，但"更新"动作改为在浏览器
-    // 打开本仓库的 Lite 发布页，由用户自行下载对应版本。
+    // 更新检查仍读取上游发布信息以便获知有新版本；只有本仓库对应 vX-lite 的
+    // 构建完成后，才直接下载本仓库对应平台的安装包/便携包，绝不打开上游地址。
     if (updateDownloadOwnerRef.current === 'none') {
       if (initialUpdate && initialUpdate !== activeUpdateDownloadRef.current) {
         await closeUpdaterHandle(initialUpdate);
       }
-      writeUpdateLog('info', `LITE 构建跳过应用内更新，跳转 Lite 发布页: version=${expectedVersion}`);
+      writeUpdateLog('info', `LITE 构建跳过应用内更新，检查本仓库 Lite 构建: version=${expectedVersion}`);
       setUpdateRetryStatus('');
       setUpdateDownloadError('');
       setUpdateErrorDetails('');
       setUpdateAction({ state: 'hidden', version: null, progress: 0, requiresInstall: true });
+      const runtime = updateRuntimeInfoRef.current || (await loadUpdateRuntimeInfo());
+      const liteDownload = await resolveLiteUpdateDownload(expectedVersion, runtime);
+      if (!liteDownload.ready || !liteDownload.downloadUrl) {
+        writeUpdateLog('info', `LITE 版本尚未构建完成，跳过更新: version=${expectedVersion}`);
+        setUpdateAction({ state: 'available', version: expectedVersion, progress: 0, requiresInstall: true });
+        return;
+      }
+      writeUpdateLog('info', `LITE 构建直接下载本仓库对应包: version=${expectedVersion}`);
       try {
         const { openUrl } = await import('@tauri-apps/plugin-opener');
-        await openUrl(LITE_RELEASES_URL);
+        await openUrl(liteDownload.downloadUrl);
       } catch {
-        window.open(LITE_RELEASES_URL, '_blank');
+        window.open(liteDownload.downloadUrl, '_blank');
       }
       return;
     }
@@ -2006,7 +2011,7 @@ function MainApp() {
         updateDownloadOwnerRef.current = 'none';
       }
     }
-  }, [closeUpdaterHandle, runUpdaterCheck, t, writeUpdateLog]);
+  }, [closeUpdaterHandle, loadUpdateRuntimeInfo, runUpdaterCheck, t, updateRuntimeInfoRef, writeUpdateLog]);
 
   const cancelUpdateDownload = useCallback(async () => {
     if (updateAction.state !== 'downloading') {
@@ -2075,20 +2080,31 @@ function MainApp() {
     }
 
     const expectedVersion = updateAction.version;
+    if (updateNotificationInfo?.latest_version === expectedVersion && updateNotificationInfo.lite_build_pending) {
+      writeUpdateLog('info', `LITE 版本尚未构建完成，暂不可更新: version=${expectedVersion}`);
+      return;
+    }
     const runtimeInfo = await loadUpdateRuntimeInfo();
     const linuxManagedUpdate = runtimeInfo?.platform === 'linux'
       && runtimeInfo.linux_managed_install_supported;
     const inAppUpdateSupported = canInstallUpdateInAppForRuntime(runtimeInfo, isLinux || isWindowsPlatform());
 
     if (!inAppUpdateSupported) {
-      const downloadUrl =
-        (updateNotificationInfo?.latest_version === expectedVersion
+      let downloadUrl =
+        updateNotificationInfo?.latest_version === expectedVersion
           ? updateNotificationInfo.download_url
-          : '')
-        || resolveUpdaterDownloadUrl(expectedVersion, undefined, runtimeInfo?.windows_portable);
+          : '';
+      if (!downloadUrl) {
+        const liteDownload = await resolveLiteUpdateDownload(expectedVersion, runtimeInfo);
+        if (!liteDownload.ready || !liteDownload.downloadUrl) {
+          writeUpdateLog('info', `LITE 版本尚未构建完成，暂不可更新: version=${expectedVersion}`);
+          return;
+        }
+        downloadUrl = liteDownload.downloadUrl;
+      }
       writeUpdateLog(
         'info',
-        `当前安装方式(${runtimeInfo?.platform || 'unknown'})不支持应用内更新，改为打开手动下载链接: version=${expectedVersion}`,
+        `当前安装方式(${runtimeInfo?.platform || 'unknown'})不支持应用内更新，改为直接下载本仓库 Lite 包: version=${expectedVersion}`,
       );
       try {
         await openUrl(downloadUrl);
