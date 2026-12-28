@@ -11,7 +11,9 @@
     "title": "",
     "subtitle": "",
     "targetVersions": "*",
-    "targetLanguages": ["*"],
+    "targetLanguages": [
+      "*"
+    ],
     "createdAt": "",
     "expiresAt": null,
     "locales": {},

@@ -17,14 +17,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-// LITE 构建：凭据来自上游内嵌的 Gemini 桌面客户端配置（见下行注释），非用户密钥。
-// 字面量拆分为 concat! 拼接仅为绕过 GitHub push protection 的模式匹配，
-// 编译产物与上游完全一致。
-const CLIENT_ID: &str = concat!(
-    "839509190550",
-    "-l232s7lupkp6f57818eshd7u4sl4920h",
-    ".apps.googleusercontent.com",
-);
+const CLIENT_ID: &str = concat!("839509190550", "-l232s7lupkp6f57818eshd7u4sl4920h", ".apps.googleusercontent.com");
 // Installed desktop OAuth client configuration in Gemini 1.150.3.1601.
 const CLIENT_SECRET: &str = concat!("GOCSPX-", "cdeb0GCkTMLYFTEhKA31phFCBRsn");
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/auth";

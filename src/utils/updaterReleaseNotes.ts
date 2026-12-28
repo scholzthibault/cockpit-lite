@@ -2,77 +2,38 @@ import type { UpdateRuntimeInfo } from '../types/updater';
 
 const ZH_SECTION_HEADER = '## 更新日志（中文）';
 const EN_SECTION_HEADER = '## Changelog (English)';
-// LITE 构建：更新检查仍然读取上游发布信息（便于知道有新版本），
-// 但一切跳转/下载都指向本仓库的 Lite 发布页，绝不指向上游。
 export const LITE_RELEASES_URL =
   'https://github.com/scholzthibault/cockpit-lite/releases/latest';
-
-type LiteReleaseAsset = {
-  name?: string;
-  browser_download_url?: string;
-};
-
-type LiteReleasePayload = {
-  assets?: LiteReleaseAsset[];
-};
-
-function pickLiteAsset(
-  assets: LiteReleaseAsset[],
-  runtime: UpdateRuntimeInfo | null | undefined,
-): LiteReleaseAsset | null {
-  const byName = (predicate: (name: string) => boolean) =>
-    assets.find((asset) => asset.browser_download_url && predicate((asset.name || '').toLowerCase())) || null;
-  const platform = (runtime?.platform || '').toLowerCase();
-
-  if (platform === 'windows') {
-    if (runtime?.windows_portable) {
-      return byName((name) => name.endsWith('x64-portable.zip'));
-    }
-    return byName((name) => name.endsWith('x64-setup.exe'))
-      || byName((name) => name.endsWith('_x64_en-us.msi'))
-      || byName((name) => name.endsWith('x64-portable.zip'));
-  }
-  if (platform === 'macos' || platform === 'darwin') {
-    return byName((name) => name.endsWith('universal.dmg'))
-      || byName((name) => name.endsWith('universal-macos.zip'));
-  }
-  if (platform === 'linux') {
-    return byName((name) => name.endsWith('.deb'))
-      || byName((name) => name.endsWith('.appimage'))
-      || byName((name) => name.endsWith('.rpm'));
-  }
-  return byName((name) => name.endsWith('x64-portable.zip')) || null;
-}
 
 export async function resolveLiteUpdateDownload(
   version: string,
   runtime?: UpdateRuntimeInfo | null,
 ): Promise<{ ready: boolean; downloadUrl: string | null }> {
   const normalized = version.trim().replace(/^v/i, '');
-  if (!normalized) {
-    return { ready: false, downloadUrl: null };
-  }
+  if (!normalized) return { ready: false, downloadUrl: null };
   const tag = `v${normalized}-lite`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
-    const response = await fetch(
-      `https://api.github.com/repos/scholzthibault/cockpit-lite/releases/tags/${encodeURIComponent(tag)}`,
-      {
-        headers: { Accept: 'application/vnd.github+json' },
-        cache: 'no-store',
-        signal: controller.signal,
-      },
-    );
-    if (!response.ok) {
-      return { ready: false, downloadUrl: null };
+    const response = await fetch(`https://api.github.com/repos/scholzthibault/cockpit-lite/releases/tags/${encodeURIComponent(tag)}`, {
+      headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: controller.signal,
+    });
+    if (!response.ok) return { ready: false, downloadUrl: null };
+    const payload = await response.json() as { assets?: Array<{ name?: string; browser_download_url?: string }> };
+    const assets = payload.assets ?? [];
+    const platform = (runtime?.platform || '').toLowerCase();
+    const pick = (pred: (name: string) => boolean) => assets.find(a => a.browser_download_url && pred((a.name || '').toLowerCase()))?.browser_download_url || null;
+    let url: string | null = null;
+    if (platform === 'windows') {
+      url = runtime?.windows_portable ? pick(n => n.endsWith('x64-portable.zip')) : (pick(n => n.endsWith('x64-setup.exe')) || pick(n => n.endsWith('_x64_en-us.msi')) || pick(n => n.endsWith('x64-portable.zip')));
+    } else if (platform === 'macos' || platform === 'darwin') {
+      url = pick(n => n.endsWith('universal.dmg')) || pick(n => n.endsWith('universal-macos.zip'));
+    } else if (platform === 'linux') {
+      url = pick(n => n.endsWith('.deb')) || pick(n => n.endsWith('.appimage')) || pick(n => n.endsWith('.rpm'));
+    } else {
+      url = pick(n => n.endsWith('x64-portable.zip'));
     }
-    const payload = await response.json() as LiteReleasePayload;
-    const asset = pickLiteAsset(payload.assets ?? [], runtime);
-    if (!asset?.browser_download_url) {
-      return { ready: false, downloadUrl: null };
-    }
-    return { ready: true, downloadUrl: asset.browser_download_url };
+    return url ? { ready: true, downloadUrl: url } : { ready: false, downloadUrl: null };
   } catch {
     return { ready: false, downloadUrl: null };
   } finally {
@@ -100,7 +61,6 @@ export interface ParsedUpdaterReleaseNotes {
 }
 
 function stripUpstreamLinks(notes: string): string {
-  // LITE 构建：更新日志来自上游，只保留文字，去掉指向源仓库的链接。
   return notes
     .replace(/\[([^\]]+)\]\(https?:\/\/github\.com\/jlcodes99\/[^)]*\)/gi, '$1')
     .replace(/\(?https?:\/\/github\.com\/jlcodes99[^\s)]*\)?/gi, '')
@@ -108,9 +68,7 @@ function stripUpstreamLinks(notes: string): string {
 }
 
 function normalizeNotes(notes?: string): string {
-  if (!notes) {
-    return '';
-  }
+  if (!notes) return '';
   return stripUpstreamLinks(notes.replace(/\r\n/g, '\n')).trim();
 }
 
@@ -188,9 +146,6 @@ export function resolveUpdaterDownloadUrl(
   rawJson?: Record<string, unknown>,
   windowsPortable = false,
 ): string {
-  // LITE 构建：忽略上游 latest.json 里的任何链接，统一落到本仓库 Lite 发布页。
-  void version;
-  void rawJson;
-  void windowsPortable;
+  void version; void rawJson; void windowsPortable;
   return LITE_RELEASES_URL;
 }

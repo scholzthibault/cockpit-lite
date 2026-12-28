@@ -40,8 +40,7 @@ const DETACHED_PROCESS: u32 = 0x0000_0008;
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(target_os = "windows")]
-// LITE 构建：高负载机器上 PowerShell 冷启动可达 15s+，上游的 5s 会让进程探测
-// 直接超时并把整次切号判定为失败。放宽到 25s，代价只是探针变慢而不是失败。
+// LITE 构建：放宽 Windows 进程探针超时
 const WINDOWS_PROCESS_PROBE_TIMEOUT: Duration = Duration::from_secs(25);
 
 #[derive(Debug, Clone, Serialize)]

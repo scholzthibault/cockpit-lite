@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use super::config;
 use super::logger;
 
-// LITE 构建：远程配置改为读取本仓库，避免拉取上游的推广/中转站配置。
+// LITE 构建：远程配置源指向本仓库
 const REMOTE_CONFIG_URL: &str =
     "https://raw.githubusercontent.com/scholzthibault/cockpit-lite/main/remote-config.json";
 const REMOTE_CONFIG_CACHE_FILE: &str = "remote_config_cache.json";

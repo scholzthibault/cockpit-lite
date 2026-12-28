@@ -6,7 +6,11 @@
   "updatePrompt": {
     "mode": "popup",
     "targetVersions": ">=1.1.4",
-    "targetOs": ["windows", "macos", "linux"]
+    "targetOs": [
+      "windows",
+      "macos",
+      "linux"
+    ]
   },
   "rules": []
 }
