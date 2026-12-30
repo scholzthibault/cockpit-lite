@@ -734,6 +734,7 @@ export function DashboardPage({
       ...codebuddyAccounts,
       ...codebuddyCnAccounts,
       ...qoderAccounts,
+      ...qoderCnAccounts,
       ...zcodeAccounts,
       ...t3codeAccounts,
       ...traeAccounts,
@@ -749,7 +750,7 @@ export function DashboardPage({
       }
     }
     return Array.from(tagSet).sort((a, b) => a.localeCompare(b));
-  }, [agAccounts, codexAccounts, claudeAccounts, zedAccounts, githubCopilotAccounts, windsurfAccounts, kiroAccounts, cursorAccounts, grokAccounts, codebuddyAccounts, codebuddyCnAccounts, qoderAccounts, zcodeAccounts, t3codeAccounts, traeAccounts, workbuddyAccounts, workbuddyAiAccounts, minimaxCodeAccounts]);
+  }, [agAccounts, codexAccounts, claudeAccounts, zedAccounts, githubCopilotAccounts, windsurfAccounts, kiroAccounts, cursorAccounts, grokAccounts, codebuddyAccounts, codebuddyCnAccounts, qoderAccounts, qoderCnAccounts, zcodeAccounts, t3codeAccounts, traeAccounts, workbuddyAccounts, workbuddyAiAccounts, minimaxCodeAccounts]);
 
 
   // Refresh States
@@ -1251,7 +1252,7 @@ export function DashboardPage({
   const cursorRecommended = useMemo(() => {
     if (cursorAccounts.length <= 1) return null;
     const currentId = cursorCurrent?.id;
-    const others = cursorAccounts.filter((a) => a.id !== currentId);
+    const others = cursorAccounts.filter((a) => a.id !== currentId && !isCursorAccountBanned(a));
     if (others.length === 0) return null;
 
     const getScore = (account: CursorAccount) => {

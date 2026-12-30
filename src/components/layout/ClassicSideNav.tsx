@@ -654,18 +654,22 @@ export function ClassicSideNav({
 
       {isClassicLayout && (
         <div className="nav-bottom-actions">
-          {extensionLinks}
-          <button
-            className={`nav-item ${page === 'proxy-management' ? 'active' : ''}`}
-            onClick={() => openProxyManagement()}
-            title={t('codex.proxy.management')}
-            aria-label={t('codex.proxy.management')}
-          >
-            <Globe2 size={toolIconSize} />
-            <span className="nav-item-text" aria-hidden={isClassicCollapsed || undefined}>
-              {t('nav.toolLabels.proxy')}
-            </span>
-          </button>
+          {!isRemoteEnvironment && (
+            <>
+              {extensionLinks}
+              <button
+                className={`nav-item ${page === 'proxy-management' ? 'active' : ''}`}
+                onClick={() => openProxyManagement()}
+                title={t('codex.proxy.management')}
+                aria-label={t('codex.proxy.management')}
+              >
+                <Globe2 size={toolIconSize} />
+                <span className="nav-item-text" aria-hidden={isClassicCollapsed || undefined}>
+                  {t('nav.toolLabels.proxy')}
+                </span>
+              </button>
+            </>
+          )}
           {!LITE_MODE && (
           <button
             className={`nav-item ${page === '2fa' && !shouldLockActiveOnMore ? 'active' : ''}`}
@@ -709,15 +713,19 @@ export function ClassicSideNav({
       {!isClassicLayout && (
         <>
           <div className="nav-footer">
-            <button
-              className={`nav-item ${page === 'proxy-management' ? 'active' : ''}`}
-              onClick={() => openProxyManagement()}
-              title={t('codex.proxy.management')}
-            >
-              <Globe2 size={20} />
-              <span className="tooltip">{t('codex.proxy.management')}</span>
-            </button>
-            {extensionLinks}
+            {!isRemoteEnvironment && (
+              <>
+                <button
+                  className={`nav-item ${page === 'proxy-management' ? 'active' : ''}`}
+                  onClick={() => openProxyManagement()}
+                  title={t('codex.proxy.management')}
+                >
+                  <Globe2 size={20} />
+                  <span className="tooltip">{t('codex.proxy.management')}</span>
+                </button>
+                {extensionLinks}
+              </>
+            )}
             {!LITE_MODE && (
             <button
               className={`nav-item ${page === '2fa' && !shouldLockActiveOnMore ? 'active' : ''}`}

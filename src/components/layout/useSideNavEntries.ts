@@ -30,18 +30,11 @@ export type SideNavEntryId = PlatformLayoutEntryId | ApiRelayLayoutEntryId;
 
 /**
  * LITE 构建开关：只保留 Codex、Claude 与 Antigravity(Gemini)，外加仪表盘/日志/设置。
- * 设为 false 即恢复上游完整侧边栏。
  */
 export const LITE_MODE = true;
-/** LITE 模式下允许出现在侧边栏的平台 */
 export const LITE_ALLOWED_PLATFORMS = new Set<PlatformId>([
-  'codex',
-  'codex_api_service',
-  'antigravity',
-  'antigravity_ide',
-  'claude_manager',
+  'codex', 'codex_api_service', 'antigravity', 'antigravity_ide', 'claude_manager',
 ]);
-
 
 export interface SideNavEntry {
   id: SideNavEntryId;
