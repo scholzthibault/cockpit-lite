@@ -22,6 +22,7 @@ import type { SettingsGeneralPanelProps } from '../SettingsGeneralPanel';
 import { usePlatformLayoutStore } from '../../stores/usePlatformLayoutStore';
 import type { PlatformId } from '../../types/platform';
 import { platformSettingSections } from '../../utils/platformSettingsOrder';
+import { LITE_ALLOWED_PLATFORMS, LITE_MODE } from '../../utils/lite';
 import { getPlatformLabel, renderPlatformIcon } from '../../utils/platformMeta';
 import { Switch } from '../../components/ui/Switch';
 import { WorkspacePlatformStrip } from '../../components/workspace/WorkspacePlatformStrip';
@@ -36,6 +37,7 @@ export function usePlatformSettingSections(platformSettingsOrder: SettingsGenera
   const disabledPlatformIds = usePlatformLayoutStore((state) => state.disabledPlatformIds);
   return useMemo(
     () => platformSettingSections(disabledPlatformIds)
+      .filter((platformId) => !LITE_MODE || LITE_ALLOWED_PLATFORMS.has(platformId))
       .sort((a, b) => (platformSettingsOrder[a] ?? 0) - (platformSettingsOrder[b] ?? 0)),
     [disabledPlatformIds, platformSettingsOrder],
   );

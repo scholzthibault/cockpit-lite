@@ -15,7 +15,7 @@ import { workspacePageTargets, workspacePlatform } from './workspaceNavigation';
 import { useWorkspaceCatalog, WorkspaceIcon, type WorkspaceDestination } from './useWorkspaceCatalog';
 import { WorkspaceJump, type JumpTarget } from './WorkspaceJump';
 import { useWorkspaceTools } from './WorkspaceTools';
-import { LITE_MODE } from '../layout/useSideNavEntries';
+import { LITE_MODE, LITE_ALLOWED_PLATFORMS } from '../../utils/lite';
 import { serviceTabRegistry } from '../codex/serviceTabRegistry';
 import { platformSettingTargets, settingsSections } from './features/settingsSections';
 import { openCodexAccountProxies } from '../../utils/proxyManagementNavigation';
@@ -198,7 +198,8 @@ export function useWorkspaceJumpTargets(
       },
     });
   }
-  const settingTargets = platformSettingTargets(t, platformSettingSections(disabledPlatforms), platform => {
+  const settingTargets = platformSettingTargets(t, platformSettingSections(disabledPlatforms).filter(
+    (platformId) => !LITE_MODE || LITE_ALLOWED_PLATFORMS.has(platformId)), platform => {
     openPageLink('settings', 'platform.' + platform);
     if (page !== 'settings') setPage('settings');
   });

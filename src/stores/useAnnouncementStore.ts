@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { LITE_MODE } from '../utils/lite';
 import type { AnnouncementState } from '../types/announcement';
 import {
   forceRefreshAnnouncements,
@@ -62,6 +63,11 @@ export const useAnnouncementStore = create<AnnouncementStoreState>((set, get) =>
     error: null,
 
     fetchState: async (forceRefresh = false) => {
+      if (LITE_MODE) {
+        const empty = { announcements: [], unreadIds: [], popupAnnouncement: null };
+        set({ state: empty, loading: false, initialized: true, error: null });
+        return empty;
+      }
       const request = ++read;
       const before = get().state;
       set({ loading: true, error: null });

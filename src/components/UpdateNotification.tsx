@@ -119,7 +119,7 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
     if (updateInfo?.lite_build_pending) {
       return;
     }
-    if (updateInfo?.download_url) {
+    if (updateInfo?.download_url && !/github\.com\/jlcodes99\/cockpit-tools/i.test(updateInfo.download_url)) {
       try {
         await openUrl(updateInfo.download_url);
       } catch {

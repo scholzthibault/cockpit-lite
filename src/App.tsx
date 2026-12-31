@@ -92,6 +92,7 @@ import { useGeminiAccountStore } from './stores/useGeminiAccountStore';
 import { useZedAccountStore } from './stores/useZedAccountStore';
 import { antigravityAppPathTarget, getAntigravityRuntimeTarget, normalizeAntigravityRuntimeTarget, resolveAntigravityStartupTarget, setAntigravityRuntimeTarget } from './utils/antigravityRuntimeTarget';
 import { useTopRightAdStore } from './stores/useTopRightAdStore';
+import { LITE_MODE } from './utils/lite';
 import { useSponsorStore } from './stores/useSponsorStore';
 import { useRemoteConfigStore } from './stores/useRemoteConfigStore';
 import type { UpdateCheckResult, UpdateInfo } from './components/UpdateNotification';
@@ -892,11 +893,11 @@ function MainApp() {
   const fetchSponsorModuleState = useSponsorStore((state) => state.fetchState);
   const sponsorModuleInitialized = useSponsorStore((state) => state.initialized);
   const fetchRemoteConfigState = useRemoteConfigStore((state) => state.fetchState);
-  const sponsorEntryVisible = Boolean(sponsorModuleState.sponsorModule);
+  const sponsorEntryVisible = !LITE_MODE && Boolean(sponsorModuleState.sponsorModule);
   const [topRightAdVisible, setTopRightAdVisible] = useState(true);
   const topRightAdVisibleRef = useRef<boolean | null>(null);
   const visibleTopCenterPromoAds = useMemo(
-    () => topRightAdState.ads.filter((ad) => isTopPromoAdVisibleOnPage(ad, page)),
+    () => LITE_MODE ? [] : topRightAdState.ads.filter((ad) => isTopPromoAdVisibleOnPage(ad, page)),
     [page, topRightAdState.ads],
   );
   const trayRefreshInFlightRef = useRef(false);
@@ -1289,6 +1290,10 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
+    if (LITE_MODE && !isPageAvailable(page)) {
+      setCurrentPage('dashboard');
+      return;
+    }
     if (sponsorModuleInitialized && page === 'api-relay' && !sponsorEntryVisible) {
       setCurrentPage('dashboard');
     }
@@ -3788,7 +3793,7 @@ function MainApp() {
         className="main-wrapper"
       >
         <WorkspacePreferenceNotice />
-        {topRightAdVisible && visibleTopCenterPromoAds.length > 0 ? (
+        {!LITE_MODE && topRightAdVisible && visibleTopCenterPromoAds.length > 0 ? (
           <TopCenterPromoBanner ads={visibleTopCenterPromoAds} />
         ) : null}
         <RemoteEnvironmentBanner

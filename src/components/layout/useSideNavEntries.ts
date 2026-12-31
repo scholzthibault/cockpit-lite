@@ -25,16 +25,10 @@ import {
 } from '../../stores/useRemoteEnvironmentStore';
 import { getPlatformLabel } from '../../utils/platformLabel';
 import { readClassicPlatformSections } from '../../utils/sideNavPlatformEntries';
+import { LITE_MODE, LITE_ALLOWED_PLATFORMS } from '../../utils/lite';
+export { LITE_MODE, LITE_ALLOWED_PLATFORMS } from '../../utils/lite';
 
 export type SideNavEntryId = PlatformLayoutEntryId | ApiRelayLayoutEntryId;
-
-/**
- * LITE 构建开关：只保留 Codex、Claude 与 Antigravity(Gemini)，外加仪表盘/日志/设置。
- */
-export const LITE_MODE = true;
-export const LITE_ALLOWED_PLATFORMS = new Set<PlatformId>([
-  'codex', 'codex_api_service', 'antigravity', 'antigravity_ide', 'claude_manager',
-]);
 
 export interface SideNavEntry {
   id: SideNavEntryId;

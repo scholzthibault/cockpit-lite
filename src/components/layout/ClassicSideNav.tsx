@@ -396,7 +396,7 @@ export function ClassicSideNav({
     ? t('nav.quickUpdate.ready')
     : t('nav.quickUpdate.available');
 
-  const morePopoverContent = showMore ? (
+  const morePopoverContent = !LITE_MODE && showMore ? (
     <div
       className={`side-nav-more-popover${isClassicLayout ? ' side-nav-more-popover-classic' : ''}`}
       ref={morePopoverRef}

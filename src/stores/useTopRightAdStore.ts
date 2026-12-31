@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { LITE_MODE } from '../utils/lite';
 import type { TopRightAdState } from '../types/topRightAd';
 import { forceRefreshTopRightAdState, getTopRightAdState } from '../services/topRightAdService';
 
@@ -64,11 +65,15 @@ function persistTopRightAdState(state: TopRightAdState): void {
   }
 }
 
-const initialTopRightAdState = loadCachedTopRightAdState();
+const initialTopRightAdState = LITE_MODE ? EMPTY_STATE : loadCachedTopRightAdState();
 
 export const useTopRightAdStore = create<TopRightAdStoreState>((set, get) => {
   let latestRead = 0;
   const refresh = async (force: boolean) => {
+    if (LITE_MODE) {
+      set({ state: EMPTY_STATE, loading: false, initialized: true });
+      return EMPTY_STATE;
+    }
     const request = ++latestRead;
     set({ loading: true });
     try {

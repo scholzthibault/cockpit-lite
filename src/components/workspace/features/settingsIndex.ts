@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { isPlatformRuntimeSupported } from '../../../utils/platformRuntimeSupport';
+import { LITE_MODE } from '../../../utils/lite';
 
 // Only rows with a stable destination are registered. No settings values enter the search index.
 export const settingsFields = {
@@ -73,6 +74,7 @@ export function fieldDestinations(t: TFunction, classic = false) {
   const desktopCli = isPlatformRuntimeSupported('windows-or-macos');
   return (Object.keys(settingsFields) as FieldTab[]).flatMap(tab => settingsFields[tab]
     .filter(key => !classic || key !== 'workspaceUi.replay')
+    .filter(key => !LITE_MODE || key !== 'settings.general.topRightAdVisible')
     .filter(key => desktopCli || !key.startsWith('settings.commandLine.'))
     .map(key => ({
       key, tab, label: t(key), group: t('settings.tabs.' + tab),

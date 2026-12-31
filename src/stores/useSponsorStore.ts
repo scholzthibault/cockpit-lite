@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { LITE_MODE } from '../utils/lite';
 import type { SponsorModuleState } from '../types/sponsor';
 import {
   forceRefreshSponsorModuleState,
@@ -25,6 +26,10 @@ export const useSponsorStore = create<SponsorStoreState>((set, get) => ({
   initialized: false,
 
   fetchState: async (force = false) => {
+    if (LITE_MODE) {
+      set({ state: EMPTY_STATE, loading: false, initialized: true });
+      return EMPTY_STATE;
+    }
     const request = ++latestRead;
     set({ loading: true });
     try {

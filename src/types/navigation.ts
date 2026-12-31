@@ -1,4 +1,5 @@
-import { isPlatformAvailable } from './platform';
+import { isPlatformAvailable, PLATFORM_PAGE_MAP } from './platform';
+import { LITE_ALLOWED_PLATFORMS, LITE_MODE } from '../utils/lite';
 
 export type Page =
   | 'dashboard'
@@ -87,5 +88,12 @@ export function isMainWindowNavigablePage(page: string): page is Page {
 }
 
 export function isPageAvailable(page: string): boolean {
+  if (LITE_MODE) {
+    if (page === '2fa' || page === 'api-relay') return false;
+    const platformPage = (Object.keys(PLATFORM_PAGE_MAP) as Array<keyof typeof PLATFORM_PAGE_MAP>)
+      .find((platformId) => PLATFORM_PAGE_MAP[platformId] === page);
+    if (platformPage && !LITE_ALLOWED_PLATFORMS.has(platformPage)) return false;
+    return true;
+  }
   return page !== 'gemini-desktop' || isPlatformAvailable('gemini_desktop');
 }
